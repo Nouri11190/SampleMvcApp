@@ -1,0 +1,10 @@
+@model UserProfileViewModel
+@{ ViewData["Title"] = "Profile"; }
+<h1>Your profile</h1><section class="panel">
+@if (!string.IsNullOrWhiteSpace(Model.PictureUrl) && Uri.TryCreate(Model.PictureUrl, UriKind.Absolute, out var pic) && pic.Scheme == Uri.UriSchemeHttps) {
+<img class="avatar" src="@Model.PictureUrl" alt="Profile picture" />
+}
+<h2>@Model.Name</h2><p>@Model.Email</p><dl>
+<dt>Email verified</dt><dd>@Model.EmailVerified</dd>
+<dt>Subject</dt><dd>@Model.Subject</dd></dl>
+<a href="/account/claims">View selected claims</a></section>

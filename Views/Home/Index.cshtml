@@ -1,0 +1,6 @@
+@{ ViewData["Title"] = "Home"; }
+<section class="hero"><p class="eyebrow">ASP.NET CORE MVC</p><h1>Sample MVC application</h1>
+<p>Authentication-ready application with Auth0 integration.</p>
+@if (User.Identity?.IsAuthenticated ?? false) { <a class="button" href="/account/profile">View profile</a> }
+else { <a class="button" href="/account/login">Sign in</a> }
+<p class="muted">Service health: <a href="/health">/health</a></p></section>

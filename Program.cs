@@ -1,0 +1,42 @@
+using Auth0.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddControllersWithViews();
+
+var domain = builder.Configuration["AUTH0_DOMAIN"] ?? builder.Configuration["Auth0:Domain"];
+var clientId = builder.Configuration["AUTH0_CLIENT_ID"] ?? builder.Configuration["Auth0:ClientId"];
+var authConfigured = !string.IsNullOrWhiteSpace(domain) && !string.IsNullOrWhiteSpace(clientId);
+
+if (authConfigured)
+{
+    builder.Services.AddAuth0WebAppAuthentication(options =>
+    {
+        options.Domain = domain!;
+        options.ClientId = clientId!;
+    });
+}
+else
+{
+    builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+        .AddCookie(options => { options.LoginPath = "/account/auth-not-configured"; });
+}
+
+builder.Services.AddAuthorization();
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+}
+app.UseForwardedHeaders();
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Json(new { status = "ok", app = "SampleMvcApp" }));
+app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
+app.Run();

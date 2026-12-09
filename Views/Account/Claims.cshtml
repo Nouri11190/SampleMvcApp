@@ -1,0 +1,5 @@
+@model IReadOnlyList<ClaimViewModel>
+@{ ViewData["Title"] = "Claims"; }
+<h1>Selected identity claims</h1><table><thead><tr><th>Claim</th><th>Value</th></tr></thead><tbody>
+@foreach (var claim in Model) { <tr><td>@claim.Type</td><td>@claim.Value</td></tr> }
+</tbody></table>

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>@ViewData["Title"] - SampleMvcApp</title>
+<link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body>
+<header><a href="/">SampleMvcApp</a><nav>
+<a href="/">Home</a>
+@if (User.Identity?.IsAuthenticated ?? false) {
+<a href="/account/profile">Profile</a>
+<form method="post" action="/account/logout">@Html.AntiForgeryToken()<button type="submit">Log out</button></form>
+} else { <a href="/account/login">Log in</a> }
+</nav></header>
+<main>@RenderBody()</main>
+<footer>ASP.NET Core MVC · Auth0</footer>
+</body></html>
