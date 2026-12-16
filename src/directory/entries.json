@@ -1,0 +1,33 @@
+{
+  "brand": "Domain Directory",
+  "resolver": "https://cloudflare-dns.com/dns-query",
+  "entries": [
+    {
+      "domain": "markallendb.org",
+      "title": "Markallendb",
+      "descriptionEn": "Primary project domain for the searchable domain and metadata directory.",
+      "tags": ["directory", "dns", "metadata", "self-host"],
+      "sourceSlug": "seed-common",
+      "note": "Primary domain for the TanStack Start and Convex directory project.",
+      "dnsPlan": {
+        "mxHost": "mail.markallendb.org",
+        "mxPriority": 10,
+        "spf": "v=spf1 mx -all",
+        "dkimSelector": "mail",
+        "dmarc": "v=DMARC1; p=quarantine; rua=mailto:dmarc@markallendb.org; adkim=r; aspf=r"
+      }
+    },
+    {
+      "domain": "mail.markallendb.org",
+      "title": "Markallendb Mail Exchanger",
+      "descriptionEn": "Dedicated mail exchanger subdomain configured for markallendb.org email routing.",
+      "tags": ["dns", "email", "infrastructure", "mail-server"],
+      "sourceSlug": "dns-log",
+      "note": "Mail exchanger host referenced in markallendb.org MX configuration.",
+      "dnsPlan": {
+        "recordType": "A",
+        "host": "mail"
+      }
+    }
+  ]
+}

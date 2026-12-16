@@ -11,6 +11,7 @@
 <a href="/">Home</a>
 @if (User.Identity?.IsAuthenticated ?? false) {
 <a href="/account/profile">Profile</a>
+<a class="nav-link" href="/directory">Directory</a>
 <form method="post" action="/account/logout">@Html.AntiForgeryToken()<button type="submit">Log out</button></form>
 } else { <a href="/account/login">Log in</a> }
 </nav></header>

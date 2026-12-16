@@ -1,0 +1,19 @@
+@model IEnumerable<(string Domain, string Title, string Description)>
+@{
+    ViewData["Title"] = ViewData["Brand"]?.ToString() ?? "Domain Directory";
+}
+
+<h1>@(ViewData["Brand"] ?? "Domain Directory")</h1>
+@if (!string.IsNullOrWhiteSpace(ViewData["Resolver"]?.ToString()))
+{
+    <p><strong>Resolver:</strong> @ViewData["Resolver"]</p>
+}
+
+<ul>
+@foreach (var item in Model)
+{
+    <li>
+        <strong>@item.Domain</strong> — @item.Title: @item.Description
+    </li>
+}
+</ul>
