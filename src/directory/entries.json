@@ -6,7 +6,12 @@
       "domain": "markallendb.org",
       "title": "Markallendb",
       "descriptionEn": "Primary project domain for the searchable domain and metadata directory.",
-      "tags": ["directory", "dns", "metadata", "self-host"],
+      "tags": [
+        "directory",
+        "dns",
+        "metadata",
+        "self-host"
+      ],
       "sourceSlug": "seed-common",
       "note": "Primary domain for the TanStack Start and Convex directory project.",
       "dnsPlan": {
@@ -21,13 +26,30 @@
       "domain": "mail.markallendb.org",
       "title": "Markallendb Mail Exchanger",
       "descriptionEn": "Dedicated mail exchanger subdomain configured for markallendb.org email routing.",
-      "tags": ["dns", "email", "infrastructure", "mail-server"],
+      "tags": [
+        "dns",
+        "email",
+        "infrastructure",
+        "mail-server"
+      ],
       "sourceSlug": "dns-log",
       "note": "Mail exchanger host referenced in markallendb.org MX configuration.",
       "dnsPlan": {
         "recordType": "A",
         "host": "mail"
       }
+    },
+    {
+      "domain": "docs.markallendb.org",
+      "title": "Markallendb Docs",
+      "descriptionEn": "Documentation and reference notes for the domain directory.",
+      "tags": [
+        "docs",
+        "directory",
+        "dns"
+      ],
+      "sourceSlug": "seed-extra",
+      "note": "Documentation subdomain for markallendb.org."
     }
   ]
 }
