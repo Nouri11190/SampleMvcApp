@@ -20,7 +20,8 @@
         "spf": "v=spf1 mx -all",
         "dkimSelector": "mail",
         "dmarc": "v=DMARC1; p=quarantine; rua=mailto:dmarc@markallendb.org; adkim=r; aspf=r"
-      }
+      },
+      "status": "empty"
     },
     {
       "domain": "mail.markallendb.org",
@@ -37,7 +38,8 @@
       "dnsPlan": {
         "recordType": "A",
         "host": "mail"
-      }
+      },
+      "status": "empty"
     },
     {
       "domain": "docs.markallendb.org",
@@ -50,6 +52,242 @@
       ],
       "sourceSlug": "seed-extra",
       "note": "Documentation subdomain for markallendb.org."
+    },
+    {
+      "domain": "68kmla.org",
+      "title": "68k Macintosh Liberation Army",
+      "descriptionEn": "Community forum for collecting and repairing classic Macintosh computers.",
+      "status": "active",
+      "tags": [
+        "community",
+        "forum",
+        "retro-computing"
+      ]
+    },
+    {
+      "domain": "alternativeto.net",
+      "title": "AlternativeTo",
+      "descriptionEn": "Crowd sourced directory for finding alternatives to software and services.",
+      "status": "active",
+      "tags": [
+        "reference",
+        "software-directory"
+      ]
+    },
+    {
+      "domain": "aminet.net",
+      "title": "Aminet",
+      "descriptionEn": "Long running archive of Amiga software packages and files.",
+      "status": "active",
+      "tags": [
+        "amiga",
+        "archive",
+        "retro-computing"
+      ]
+    },
+    {
+      "domain": "archive.org",
+      "title": "Internet Archive",
+      "descriptionEn": "Digital library holding the Wayback Machine and large public collections.",
+      "status": "active",
+      "tags": [
+        "archive",
+        "reference"
+      ]
+    },
+    {
+      "domain": "awesome-selfhosted.net",
+      "title": "Awesome Selfhosted",
+      "descriptionEn": "Curated directory of free software that you can host on your own server.",
+      "status": "active",
+      "tags": [
+        "reference",
+        "self-host",
+        "software-directory"
+      ]
+    },
+    {
+      "domain": "cloudflare.com",
+      "title": "Cloudflare",
+      "descriptionEn": "DNS, CDN and network security provider used to host many domain zones.",
+      "status": "active",
+      "tags": [
+        "dns",
+        "hosting",
+        "infrastructure"
+      ]
+    },
+    {
+      "domain": "codeberg.org",
+      "title": "Codeberg",
+      "descriptionEn": "Non profit Git hosting for free software projects, based on Forgejo.",
+      "status": "active",
+      "tags": [
+        "code-hosting",
+        "developer"
+      ]
+    },
+    {
+      "domain": "debian.org",
+      "title": "Debian",
+      "descriptionEn": "Community run Linux distribution known for its long release cycle and free software policy.",
+      "status": "active",
+      "tags": [
+        "foss",
+        "linux",
+        "operating-system"
+      ]
+    },
+    {
+      "domain": "dosbox.com",
+      "title": "DOSBox",
+      "descriptionEn": "Emulator that runs DOS programs and games on modern systems.",
+      "status": "active",
+      "tags": [
+        "emulation",
+        "retro-computing",
+        "software"
+      ]
+    },
+    {
+      "domain": "eff.org",
+      "title": "Electronic Frontier Foundation",
+      "descriptionEn": "Non profit defending civil liberties online, with guides on privacy and digital rights.",
+      "status": "active",
+      "tags": [
+        "digital-rights",
+        "non-profit",
+        "privacy"
+      ]
+    },
+    {
+      "domain": "f-droid.org",
+      "title": "F-Droid",
+      "descriptionEn": "Catalog of free and open source Android applications with its own installable client.",
+      "status": "active",
+      "tags": [
+        "android",
+        "foss",
+        "software-directory"
+      ]
+    },
+    {
+      "domain": "fsf.org",
+      "title": "Free Software Foundation",
+      "descriptionEn": "Organization behind the GNU Project and the free software definition.",
+      "status": "active",
+      "tags": [
+        "digital-rights",
+        "foss",
+        "non-profit"
+      ]
+    },
+    {
+      "domain": "github.com",
+      "title": "GitHub",
+      "descriptionEn": "Code hosting platform built around Git repositories, issues and pull requests.",
+      "status": "active",
+      "tags": [
+        "code-hosting",
+        "developer"
+      ]
+    },
+    {
+      "domain": "google.com",
+      "title": "Google",
+      "descriptionEn": "General web search engine and the entry point to many Google services.",
+      "status": "active",
+      "tags": [
+        "search",
+        "web-portal"
+      ]
+    },
+    {
+      "domain": "indieweb.org",
+      "title": "IndieWeb",
+      "descriptionEn": "Community wiki about owning your own site and publishing on your own domain.",
+      "status": "active",
+      "tags": [
+        "community",
+        "indie-web",
+        "reference"
+      ]
+    },
+    {
+      "domain": "kernel.org",
+      "title": "The Linux Kernel Archives",
+      "descriptionEn": "Official distribution point for Linux kernel source releases and the mainline git tree.",
+      "status": "active",
+      "tags": [
+        "kernel",
+        "linux",
+        "source-code"
+      ]
+    },
+    {
+      "domain": "lemmy.ml",
+      "title": "Lemmy",
+      "descriptionEn": "Federated link aggregator instance, part of the Fediverse.",
+      "status": "active",
+      "tags": [
+        "community",
+        "federated",
+        "link-aggregator"
+      ]
+    },
+    {
+      "domain": "lobste.rs",
+      "title": "Lobsters",
+      "descriptionEn": "Invite based link aggregator for computing and software stories.",
+      "status": "active",
+      "tags": [
+        "community",
+        "link-aggregator",
+        "tech-news"
+      ]
+    },
+    {
+      "domain": "maddy.email",
+      "title": "Maddy Mail Server",
+      "descriptionEn": "Single binary mail server combining SMTP and IMAP in one process.",
+      "status": "active",
+      "tags": [
+        "email",
+        "mail-server",
+        "self-host"
+      ]
+    },
+    {
+      "domain": "mailcow.email",
+      "title": "Mailcow",
+      "descriptionEn": "Self hosted mail server suite bundling Postfix, Dovecot and a web admin panel.",
+      "status": "active",
+      "tags": [
+        "email",
+        "mail-server",
+        "self-host"
+      ]
+    },
+    {
+      "domain": "mastodon.social",
+      "title": "Mastodon",
+      "descriptionEn": "Federated social network instance using the ActivityPub protocol.",
+      "status": "active",
+      "tags": [
+        "federated",
+        "social"
+      ]
+    },
+    {
+      "domain": "matrix.org",
+      "title": "Matrix",
+      "descriptionEn": "Open protocol and network for decentralised real time chat.",
+      "status": "active",
+      "tags": [
+        "chat",
+        "federated",
+        "self-host"
+      ]
     }
   ]
 }
