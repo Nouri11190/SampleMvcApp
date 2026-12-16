@@ -289,5 +289,33 @@
         "self-host"
       ]
     }
-  ]
+  ],
+  "account": {
+    "displayName": "Markallendb",
+    "ownerEmail": "jeffreybrook24@gmail.com",
+    "plan": "Team",
+    "mailboxesUsed": 2,
+    "mailboxesLimit": 5,
+    "domainsCount": 2,
+    "mailboxes": [
+      {
+        "address": "hello@debian.org",
+        "status": "pending",
+        "added": "12/16/2026"
+      },
+      {
+        "address": "hello@markallendb.org",
+        "status": "pending",
+        "added": "12/16/2026"
+      }
+    ]
+  },
+  "adminSummary": {
+    "totalMailboxes": 2,
+    "owners": 1,
+    "pendingSetup": 2,
+    "active": 0,
+    "moderationQueue": 0,
+    "openContactMessages": 2
+  }
 }
