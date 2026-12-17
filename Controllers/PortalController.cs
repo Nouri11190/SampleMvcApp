@@ -1,0 +1,75 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using SampleMvcApp.Services;
+
+namespace SampleMvcApp.Controllers;
+
+[Authorize]
+[Route("portal")]
+public sealed class PortalController(
+    IConfiguration configuration,
+    IServiceProvider services,
+    ILogger<PortalController> logger) : Controller
+{
+    private PortalService? Portal => services.GetService<PortalService>();
+
+    [HttpGet("")]
+    public async Task<IActionResult> Index()
+    {
+        if (!DatabaseReady()) return DatabaseUnavailable();
+        try { return View(await Portal!.GetDashboardAsync(User)); }
+        catch (NpgsqlException ex) { logger.LogError(ex, "Customer portal database request failed."); return DatabaseUnavailable(); }
+    }
+
+    [HttpGet("domains")]
+    public async Task<IActionResult> Domains()
+    {
+        if (!DatabaseReady()) return DatabaseUnavailable();
+        try { return View(await Portal!.GetDomainsAsync(User)); }
+        catch (NpgsqlException ex) { logger.LogError(ex, "Domain list database request failed."); return DatabaseUnavailable(); }
+    }
+
+    [HttpPost("domains")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddDomain(string domain)
+    {
+        if (!DatabaseReady()) return DatabaseUnavailable();
+        try { await Portal!.AddDomainAsync(User, domain); TempData["Notice"] = "Domain added. DNS verification is still required."; }
+        catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
+        catch (DbUpdateException ex) { logger.LogError(ex, "Domain creation failed."); TempData["Error"] = "The domain could not be saved. Check that it is not already registered."; }
+        catch (NpgsqlException ex) { logger.LogError(ex, "Domain creation failed."); TempData["Error"] = "The database request failed. Try again later."; }
+        return RedirectToAction(nameof(Domains));
+    }
+
+    [HttpGet("mailboxes")]
+    public async Task<IActionResult> Mailboxes()
+    {
+        if (!DatabaseReady()) return DatabaseUnavailable();
+        try { return View(await Portal!.GetDomainsAsync(User)); }
+        catch (NpgsqlException ex) { logger.LogError(ex, "Mailbox list database request failed."); return DatabaseUnavailable(); }
+    }
+
+    [HttpPost("mailboxes")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddMailbox(Guid domainId, string localPart)
+    {
+        if (!DatabaseReady()) return DatabaseUnavailable();
+        try { await Portal!.AddMailboxAsync(User, domainId, localPart); TempData["Notice"] = "Mailbox record created. Mail-server provisioning is not yet connected."; }
+        catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
+        catch (DbUpdateException ex) { logger.LogError(ex, "Mailbox creation failed."); TempData["Error"] = "The mailbox could not be saved. Check whether it already exists."; }
+        catch (NpgsqlException ex) { logger.LogError(ex, "Mailbox creation failed."); TempData["Error"] = "The database request failed. Try again later."; }
+        return RedirectToAction(nameof(Mailboxes));
+    }
+
+    private bool DatabaseReady() =>
+        !string.IsNullOrWhiteSpace(configuration["DATABASE_URL"]) ||
+        !string.IsNullOrWhiteSpace(configuration.GetConnectionString("DefaultConnection"));
+
+    private IActionResult DatabaseUnavailable()
+    {
+        Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        return View("DatabaseUnavailable");
+    }
+}

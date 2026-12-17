@@ -1,0 +1,7 @@
+@model IReadOnlyList<SampleMvcApp.Models.HostedDomain>
+@{ ViewData["Title"] = "Mailbox management"; }
+<p class="eyebrow">CUSTOMER PORTAL</p><h1>Mailbox management</h1>
+@if (TempData["Notice"] is string notice) { <p class="notice">@notice</p> } @if (TempData["Error"] is string error) { <p class="error">@error</p> }
+<section class="panel"><h2>Create mailbox record</h2>@if (Model.Count == 0) { <p class="muted">Add a domain before creating mailbox records.</p> } else { <form method="post" action="/portal/mailboxes" class="inline-form">@Html.AntiForgeryToken()<label for="localPart">Mailbox name</label><input id="localPart" name="localPart" placeholder="info" required maxlength="64" /><label for="domainId">Domain</label><select id="domainId" name="domainId" required>@foreach (var d in Model) { <option value="@d.Id">@d.Name</option> }</select><button type="submit">Create mailbox record</button></form> }</section>
+@foreach (var d in Model) { <section class="panel"><h2>@d.Name</h2>@if (d.Mailboxes.Count == 0) { <p class="muted">No mailbox records.</p> } else { <table><thead><tr><th>Address</th><th>Status</th><th>Quota</th></tr></thead><tbody>@foreach (var m in d.Mailboxes) { <tr><td>@(m.LocalPart + "@" + d.Name)</td><td>@m.Status</td><td>1 GB</td></tr> }</tbody></table> }</section> }
+<p class="notice">These are database records only. They do not receive or send email until mail-server provisioning is enabled.</p>

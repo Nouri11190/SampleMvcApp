@@ -1,0 +1,43 @@
+using Microsoft.EntityFrameworkCore;
+using SampleMvcApp.Models;
+
+namespace SampleMvcApp.Data;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<CustomerAccount> CustomerAccounts => Set<CustomerAccount>();
+    public DbSet<HostedDomain> HostedDomains => Set<HostedDomain>();
+    public DbSet<Mailbox> Mailboxes => Set<Mailbox>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CustomerAccount>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.AuthSubject).IsUnique();
+            entity.Property(x => x.AuthSubject).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Email).HasMaxLength(320);
+            entity.Property(x => x.DisplayName).HasMaxLength(160);
+        });
+
+        modelBuilder.Entity<HostedDomain>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.Name).IsUnique();
+            entity.Property(x => x.Name).HasMaxLength(253).IsRequired();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.HasOne(x => x.CustomerAccount).WithMany(x => x.Domains)
+                .HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Mailbox>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.HostedDomainId, x.LocalPart }).IsUnique();
+            entity.Property(x => x.LocalPart).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.HasOne(x => x.HostedDomain).WithMany(x => x.Mailboxes)
+                .HasForeignKey(x => x.HostedDomainId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+}

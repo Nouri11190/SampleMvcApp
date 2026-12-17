@@ -1,0 +1,9 @@
+@model SampleMvcApp.Services.PortalDashboardViewModel
+@{ ViewData["Title"] = "Customer dashboard"; }
+<section class="portal-heading"><div><p class="eyebrow">CUSTOMER PORTAL</p><h1>Welcome, @Model.DisplayName</h1><p class="muted">@Model.Email</p></div><a class="button" href="/portal/domains">Add a domain</a></section>
+<div class="stat-grid"><section class="stat-card"><span>Domains</span><strong>@Model.DomainCount</strong></section><section class="stat-card"><span>Mailbox records</span><strong>@Model.MailboxCount</strong></section><section class="stat-card"><span>Mail service</span><strong class="status-pending">Not connected</strong></section></div>
+<section class="panel"><div class="section-heading"><h2>Your domains</h2><a href="/portal/domains">Manage domains</a></div>
+@if (Model.Domains.Count == 0) { <p class="muted">No domains have been added. Add a domain to begin setting up email hosting.</p> }
+else { <table><thead><tr><th>Domain</th><th>Status</th><th>Mailboxes</th></tr></thead><tbody>@foreach (var d in Model.Domains) { <tr><td>@d.Name</td><td><span class="status-pending">@d.Status</span></td><td>@d.Mailboxes.Count</td></tr> }</tbody></table> }</section>
+<section class="portal-links"><a class="panel" href="/portal/domains"><h3>Domain management</h3><p>Add domains and prepare DNS verification.</p></a><a class="panel" href="/portal/mailboxes"><h3>Mailbox management</h3><p>Create mailbox records and track provisioning status.</p></a></section>
+<p class="notice">Mailbox records are not live email accounts until the Stalwart mail-server integration is configured.</p>
