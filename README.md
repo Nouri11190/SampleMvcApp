@@ -52,3 +52,17 @@ Health endpoint: `/health`.
 ## Security notes
 
 No credentials are committed. Logout is POST-only with antiforgery validation. Return URLs are restricted to local URLs. Customer domain and mailbox queries are scoped to the authenticated account.
+## Owner dashboard
+
+The owner-only administration area is available at `/admin`. It currently provides read-only overview counts and lists for customer accounts, domains, and mailbox records. Access is protected by the `OwnerOnly` authorization policy: set `ADMIN_AUTH0_SUBJECT` to the exact Auth0 `sub` claim of the one owner account. The value must be configured as a Render environment variable; do not commit a real user identifier to the repository. If it is unset, no account is granted owner access. The admin navigation link is only a convenience; the server-side policy is the actual access control.
+
+The first admin release is intentionally read-only. It does not yet modify customer records, provision mailboxes, verify DNS, connect to a mail server, or process payments. Counts and statuses reflect PostgreSQL records only.
+
+### Current implementation roadmap
+
+1. Configure and verify Auth0, PostgreSQL, and the owner subject in Render; apply the existing EF Core migration.
+2. Complete customer portal account, domain, and mailbox workflows.
+3. Add owner administration for customers, domains, and mailbox records, then add audited and confirmed administrative actions.
+4. Integrate DNS verification and the selected mail-server provisioning API.
+5. Add plans, Paystack billing, invoices, notifications, and support workflows.
+6. Add readiness checks, audit logging, automated tests, and operational monitoring.
