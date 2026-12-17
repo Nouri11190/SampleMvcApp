@@ -10,7 +10,6 @@ namespace SampleMvcApp.Controllers;
 [Authorize(Policy = "OwnerOnly")]
 [Route("admin")]
 public sealed class AdminController(
-    IServiceProvider services,
     ILogger<AdminController> logger) : Controller
 {
     [HttpGet("")]
