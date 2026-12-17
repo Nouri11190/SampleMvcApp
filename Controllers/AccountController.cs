@@ -7,9 +7,19 @@ namespace SampleMvcApp.Controllers;
 
 public class AccountController : Controller
 {
+    private readonly bool _authConfigured;
+
+    public AccountController(IConfiguration configuration)
+    {
+        _authConfigured =
+            !string.IsNullOrWhiteSpace(configuration["AUTH0_DOMAIN"]) &&
+            !string.IsNullOrWhiteSpace(configuration["AUTH0_CLIENT_ID"]) &&
+            !string.IsNullOrWhiteSpace(configuration["AUTH0_CLIENT_SECRET"]);
+    }
     [HttpGet]
     public IActionResult Login(string? returnUrl = "/")
     {
+        if (!_authConfigured) return RedirectToAction(nameof(AuthNotConfigured));
         if (!Url.IsLocalUrl(returnUrl)) returnUrl = "/";
         return Challenge(new AuthenticationProperties { RedirectUri = returnUrl },
             Auth0Constants.AuthenticationScheme);
@@ -19,8 +29,11 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
-        await HttpContext.SignOutAsync(Auth0Constants.AuthenticationScheme,
-            new AuthenticationProperties { RedirectUri = Url.Action("Index", "Home") });
+        if (_authConfigured)
+        {
+            await HttpContext.SignOutAsync(Auth0Constants.AuthenticationScheme,
+                new AuthenticationProperties { RedirectUri = Url.Action("Index", "Home") });
+        }
         await HttpContext.SignOutAsync("Cookies");
         return RedirectToAction("Index", "Home");
     }
@@ -31,7 +44,7 @@ public class AccountController : Controller
     [HttpGet]
     public IActionResult Profile()
     {
-        if (!(User.Identity?.IsAuthenticated ?? false)) return Challenge();
+        if (!(User.Identity?.IsAuthenticated ?? false)) return RedirectToAction(nameof(Login));
         string? Claim(string type) => User.FindFirst(type)?.Value;
         return View(new UserProfileViewModel(Claim("name") ?? User.Identity?.Name ?? "User",
             Claim("email") ?? "", Claim("picture"), Claim("email_verified") ?? "",
@@ -41,7 +54,7 @@ public class AccountController : Controller
     [HttpGet]
     public IActionResult Claims()
     {
-        if (!(User.Identity?.IsAuthenticated ?? false)) return Challenge();
+        if (!(User.Identity?.IsAuthenticated ?? false)) return RedirectToAction(nameof(Login));
         var allowed = new[] { "name", "email", "email_verified", "sub", "nickname" };
         return View(User.Claims.Where(c => allowed.Contains(c.Type))
             .Select(c => new ClaimViewModel(c.Type, c.Value)).ToList());
