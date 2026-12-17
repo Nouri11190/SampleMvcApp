@@ -53,8 +53,9 @@ public sealed class PortalService(AppDbContext db)
     {
         var account = await GetOrCreateAccountAsync(principal);
         var localPart = (input ?? "").Trim().ToLowerInvariant();
-        if (!Regex.IsMatch(localPart, @"^[a-z0-9][a-z0-9._+-]{0,63}$"))
-            throw new InvalidOperationException("Use 1–64 characters: letters, numbers, dots, underscores, plus signs or hyphens.");
+        if (!Regex.IsMatch(localPart, @"^[a-z0-9][a-z0-9._+-]{0,63}$") ||
+            localPart.EndsWith('.') || localPart.Contains("..", StringComparison.Ordinal))
+            throw new InvalidOperationException("Use 1–64 characters: letters, numbers, dots, underscores, plus signs or hyphens. Dots cannot be repeated or appear at the end.");
 
         var domain = await db.HostedDomains.SingleOrDefaultAsync(x =>
             x.Id == domainId && x.CustomerAccountId == account.Id);
@@ -103,10 +104,11 @@ public sealed class PortalService(AppDbContext db)
         try { value = new IdnMapping().GetAscii(value).ToLowerInvariant(); }
         catch (ArgumentException) { throw new InvalidOperationException("Enter a valid international or standard domain name."); }
 
-        if (value.Length > 253 || !value.Contains('.') ||
+        var labels = value.Split('.');
+        if (value.Length > 253 || labels.Length < 2 ||
             Uri.CheckHostName(value) != UriHostNameType.Dns ||
-            value.Split('.').Any(label => label.Length is 0 or > 63))
-            throw new InvalidOperationException("Enter a valid domain name, such as example.com.");
+            labels.Any(label => !Regex.IsMatch(label, @"^(?!-)[a-z0-9-]{1,63}(?<!-)$")))
+            throw new InvalidOperationException("Enter a valid domain name, such as example.com. Each label must use letters, numbers or hyphens, and cannot start or end with a hyphen.");
 
         return value;
     }
