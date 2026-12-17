@@ -288,6 +288,11 @@
         "federated",
         "self-host"
       ]
+    },
+    {
+      "id": 26,
+      "domain": "example.org",
+      "status": "pending"
     }
   ],
   "account": {
