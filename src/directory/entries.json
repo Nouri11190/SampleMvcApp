@@ -293,6 +293,11 @@
       "id": 26,
       "domain": "example.org",
       "status": "pending"
+    },
+    {
+      "id": 27,
+      "domain": "example-next.org",
+      "status": "pending"
     }
   ],
   "account": {
