@@ -1,6 +1,18 @@
 # SampleMvcApp
 
-ASP.NET Core MVC application targeting .NET 10 with Auth0 authentication and a customer portal foundation for hosted email services.
+ASP.NET Core MVC application targeting .NET 10 with Auth0 authentication and a customer portal foundation for hosted domain and email services.
+
+## Hosting and deployment
+
+The production service is hosted on Render and deploys from the GitHub `main` branch. Render is configured to build the repository's `Dockerfile`.
+
+- Keep the Render web service's branch set to `main`.
+- Work on a feature branch and open a pull request before merging changes into `main`.
+- Render automatically deploys commits merged or pushed to `main`.
+- The container listens on Render's `PORT` environment variable (default 8080).
+- The `/health` endpoint reports process liveness; `/ready` checks PostgreSQL connectivity.
+
+Do not use the Google Cloud Run instructions from older project notes. Google Cloud deployment is not part of the current hosting plan.
 
 ## Local development
 
@@ -13,76 +25,51 @@ dotnet run
 
 ## Configuration
 
-Set the following values in the hosting platform. Never commit real credentials.
+Set these values in the Render service environment. Never commit real credentials.
 
 - `AUTH0_DOMAIN`: Auth0 tenant domain.
 - `AUTH0_CLIENT_ID`: Auth0 application client ID.
-- `AUTH0_CLIENT_SECRET`: Auth0 application client secret; use Secret Manager.
-- `ADMIN_AUTH0_SUBJECT`: exact Auth0 `sub` claim for the single owner.
-- `DATABASE_URL`: PostgreSQL connection URL, stored in Secret Manager.
-- Or `ConnectionStrings__DefaultConnection` for a standard ADO.NET connection string.
+- `AUTH0_CLIENT_SECRET`: Auth0 application client secret.
+- `ADMIN_AUTH0_SUBJECT`: exact Auth0 `sub` claim for the single owner allowed into `/admin`.
+- `DATABASE_URL`: PostgreSQL connection URL, or use `ConnectionStrings__DefaultConnection`.
 
-Configure Auth0 callback and logout URLs for the active service hostname. For Cloud Run, use the deployed service URL and later the verified custom domain.
+Configure Auth0 callback and logout URLs for the active hostname. Keep all secrets in Render environment variables, not in source control. If `ADMIN_AUTH0_SUBJECT` is unset, owner access is denied.
 
 ## Customer portal and PostgreSQL
 
 The authenticated customer portal includes:
 - Customer records linked to the authenticated Auth0 subject.
-- Editable customer contact name, email, phone and company. The contact email does not change the Auth0 login identity.
+- Editable customer contact name, email, phone and company. Changing the contact email does not change the Auth0 login identity.
 - Domain records with lifecycle state, DNS-verification state and optional expiry date.
-- Mailbox records scoped to customer-owned domains, including quota, usage and status.
-- Owner-only read-only administration at `/admin`.
+- Mailbox records scoped to customer-owned domains, including quota and usage fields.
+- Owner-only administration at `/admin`, `/admin/customers`, `/admin/domains` and `/admin/mailboxes`.
 
-The existing migrations must be applied to the configured PostgreSQL database before using portal data. Apply migrations from a trusted deployment environment after reviewing the target database:
+The existing EF Core migrations must be applied to the configured PostgreSQL database before using portal data. Review the target database and take a backup before applying migrations. The application does not automatically migrate the database at startup.
 
-```bash
-dotnet ef database update
-```
+## Domain and email integration status
 
-Do not run migrations against production until the database backup and migration plan are confirmed. The app does not automatically migrate the database at startup.
+Domain entries currently store application metadata. Automatic registrar synchronization, live DNS ownership verification and expiry synchronization are not connected yet.
 
-## Cloud Run deployment
+Mailbox entries are database records, not working mailboxes. SMTP/IMAP hosting, mailbox provisioning, password resets and outbound mail are not connected.
 
-The Docker image listens on the Cloud Run-provided `PORT` environment variable (default 8080 for local container runs).
+A free inbound-forwarding option to evaluate is Cloudflare Email Routing. It requires the domain to use Cloudflare DNS and a verified destination inbox. Enabling it changes MX and related email DNS records. Before enabling it, inspect and preserve any existing MX records and confirm that moving inbound email will not interrupt an existing mail provider. Forwarding is not a full mailbox and does not by itself provide outbound sending.
 
-Example commands; replace placeholders with the actual project, region, Artifact Registry repository and image tag:
+Do not mark a domain as email-ready or a mailbox as active until real DNS and message-delivery tests pass.
 
-```bash
-gcloud config set project PROJECT_ID
-gcloud builds submit --tag REGION-docker.pkg.dev/PROJECT_ID/REPO/samplemvcapp:TAG
-gcloud run deploy samplemvcapp \
-  --image REGION-docker.pkg.dev/PROJECT_ID/REPO/samplemvcapp:TAG \
-  --region REGION \
-  --allow-unauthenticated \
-  --set-env-vars AUTH0_DOMAIN=YOUR_AUTH0_DOMAIN,AUTH0_CLIENT_ID=YOUR_AUTH0_CLIENT_ID,ADMIN_AUTH0_SUBJECT=YOUR_OWNER_AUTH0_SUBJECT \
-  --set-secrets AUTH0_CLIENT_SECRET=AUTH0_CLIENT_SECRET:latest,DATABASE_URL=DATABASE_URL:latest
-```
+## Custom domain on Render
 
-Create the Secret Manager secrets and grant the Cloud Run service identity permission to access them before deployment. Do not pass secret values on the command line. Confirm the Auth0 callback URL, database connectivity and migration state before switching customer traffic.
+Add the root domain and `www` hostname to the Render service's Custom Domains settings, then configure DNS using the exact targets shown by Render.
 
-Health endpoints:
-- `/health`: process liveness.
-- `/ready`: PostgreSQL connectivity readiness.
+Typical records for this service are:
+- `www`: CNAME to `samplemvcapp-skq7.onrender.com`.
+- Root/apex: use the DNS provider's ALIAS/ANAME or CNAME-flattening feature if supported; otherwise use the A-record target shown by Render (currently documented by Render as `216.24.57.1`).
 
-## Custom domain
-
-After Cloud Run service deployment and domain ownership verification, create the mapping:
-
-```bash
-gcloud beta run domain-mappings create --service samplemvcapp --domain markallendb.org --region REGION
-gcloud beta run domain-mappings describe --domain markallendb.org --region REGION
-```
-
-Use the DNS records returned by the domain-mapping describe command. Do not guess A, AAAA or CNAME values. DNS verification and certificate provisioning can take time.
-
-## Current service integration limits
-
-Domain DNS status and expiry are stored as portal metadata; automatic DNS lookup, registrar expiry synchronization and domain ownership verification are not connected yet. Mailbox records are not live email accounts. Mailbox deletion removes the app database record; password reset remains disabled until a mail-server integration is configured. Stalwart provisioning, SMTP/IMAP, inbound/outbound mail and Paystack billing are not connected.
+DNS providers differ. Inspect existing records before changing anything, especially MX and TXT records used for email. Remove conflicting AAAA records only after checking the provider's current records and Render's instructions. After DNS changes propagate, verify both hostnames in Render and wait for TLS certificate issuance.
 
 ## Security and operational notes
 
 - Customer profile and mailbox operations are scoped to the authenticated customer.
-- Profile and mailbox forms use antiforgery validation.
+- Forms use antiforgery validation.
 - Passwords are not stored or displayed by the portal.
-- The owner policy compares the configured owner subject exactly; if it is unset, nobody receives owner access.
-- Keep the existing Render service running until the Cloud Run service, database, Auth0 callback, custom domain and customer workflows have all been verified.
+- The owner policy compares the configured owner subject exactly; if unset, nobody receives owner access.
+- Keep the existing Render service available until all changes have passed CI and the updated production deployment has been verified.
