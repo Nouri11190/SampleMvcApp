@@ -1,68 +1,88 @@
 # SampleMvcApp
 
-ASP.NET Core MVC application targeting .NET 10 with Auth0 authentication and the first customer-portal foundation for hosted email services.
+ASP.NET Core MVC application targeting .NET 10 with Auth0 authentication and a customer portal foundation for hosted email services.
 
-## Local run
+## Local development
 
 ```bash
 dotnet restore
 dotnet build -c Release
+dotnet test Tests/SampleMvcApp.Tests/SampleMvcApp.Tests.csproj -c Release
 dotnet run
 ```
 
-## Auth0 configuration
+## Configuration
 
-Set these environment variables in the hosting platform:
-- `AUTH0_DOMAIN`: Auth0 tenant domain, e.g. `tenant.region.auth0.com`
-- `AUTH0_CLIENT_ID`: Auth0 application client ID
-- `AUTH0_CLIENT_SECRET`: Auth0 application client secret (keep it in Render environment variables; never commit the real value)
+Set the following values in the hosting platform. Never commit real credentials.
 
-Configure the Auth0 Allowed Callback URL as `https://YOUR-HOST/callback` and Allowed Logout URL as `https://YOUR-HOST/`.
+- `AUTH0_DOMAIN`: Auth0 tenant domain.
+- `AUTH0_CLIENT_ID`: Auth0 application client ID.
+- `AUTH0_CLIENT_SECRET`: Auth0 application client secret; use Secret Manager.
+- `ADMIN_AUTH0_SUBJECT`: exact Auth0 `sub` claim for the single owner.
+- `DATABASE_URL`: PostgreSQL connection URL, stored in Secret Manager.
+- Or `ConnectionStrings__DefaultConnection` for a standard ADO.NET connection string.
+
+Configure Auth0 callback and logout URLs for the active service hostname. For Cloud Run, use the deployed service URL and later the verified custom domain.
 
 ## Customer portal and PostgreSQL
 
-The authenticated customer portal is available at `/portal` when PostgreSQL is configured. It currently includes:
-- customer records linked to the authenticated Auth0 subject
-- domain registration records with ownership checks and pending DNS status
-- mailbox records associated with customer-owned domains, with a default 1 GB quota field
-- EF Core schema migration in `Migrations/`
+The authenticated customer portal includes:
+- Customer records linked to the authenticated Auth0 subject.
+- Editable customer contact name, email, phone and company. The contact email does not change the Auth0 login identity.
+- Domain records with lifecycle state, DNS-verification state and optional expiry date.
+- Mailbox records scoped to customer-owned domains, including quota, usage and status.
+- Owner-only read-only administration at `/admin`.
 
-Set `DATABASE_URL` to a PostgreSQL connection URL or set `ConnectionStrings__DefaultConnection` to an ADO.NET connection string. Example format (placeholder only):
-
-`postgresql://USER:PASSWORD@HOST:5432/DATABASE?sslmode=require`
-
-Keep the actual database credentials in Render environment variables. Do not commit them.
-
-Apply the schema from the project directory after the database is provisioned:
+The existing migrations must be applied to the configured PostgreSQL database before using portal data. Apply migrations from a trusted deployment environment after reviewing the target database:
 
 ```bash
 dotnet ef database update
 ```
 
-Without a database connection, the app still starts and the portal displays a database-setup notice. The app does not automatically create a database or silently run migrations at startup.
+Do not run migrations against production until the database backup and migration plan are confirmed. The app does not automatically migrate the database at startup.
 
-**Important current limitation:** Domain and mailbox entries are database records only. DNS verification, Stalwart mailbox provisioning, inbound/outbound mail, Paystack subscriptions, and customer billing are not connected yet. Do not advertise mailbox records as working email accounts.
+## Cloud Run deployment
 
-## Render
+The Docker image listens on the Cloud Run-provided `PORT` environment variable (default 8080 for local container runs).
 
-Create a Docker web service from this repository. Use the repository root as the Docker build context and `Dockerfile` as the Dockerfile path. Set the three Auth0 variables above in the service environment. Add `DATABASE_URL` only after a PostgreSQL database has been provisioned.
+Example commands; replace placeholders with the actual project, region, Artifact Registry repository and image tag:
 
-Health endpoint: `/health`.
+```bash
+gcloud config set project PROJECT_ID
+gcloud builds submit --tag REGION-docker.pkg.dev/PROJECT_ID/REPO/samplemvcapp:TAG
+gcloud run deploy samplemvcapp \
+  --image REGION-docker.pkg.dev/PROJECT_ID/REPO/samplemvcapp:TAG \
+  --region REGION \
+  --allow-unauthenticated \
+  --set-env-vars AUTH0_DOMAIN=YOUR_AUTH0_DOMAIN,AUTH0_CLIENT_ID=YOUR_AUTH0_CLIENT_ID,ADMIN_AUTH0_SUBJECT=YOUR_OWNER_AUTH0_SUBJECT \
+  --set-secrets AUTH0_CLIENT_SECRET=AUTH0_CLIENT_SECRET:latest,DATABASE_URL=DATABASE_URL:latest
+```
 
-## Security notes
+Create the Secret Manager secrets and grant the Cloud Run service identity permission to access them before deployment. Do not pass secret values on the command line. Confirm the Auth0 callback URL, database connectivity and migration state before switching customer traffic.
 
-No credentials are committed. Logout is POST-only with antiforgery validation. Return URLs are restricted to local URLs. Customer domain and mailbox queries are scoped to the authenticated account.
-## Owner dashboard
+Health endpoints:
+- `/health`: process liveness.
+- `/ready`: PostgreSQL connectivity readiness.
 
-The owner-only administration area is available at `/admin`. It currently provides read-only overview counts and lists for customer accounts, domains, and mailbox records. Access is protected by the `OwnerOnly` authorization policy: set `ADMIN_AUTH0_SUBJECT` to the exact Auth0 `sub` claim of the one owner account. The value must be configured as a Render environment variable; do not commit a real user identifier to the repository. If it is unset, no account is granted owner access. The admin navigation link is only a convenience; the server-side policy is the actual access control.
+## Custom domain
 
-The first admin release is intentionally read-only. It does not yet modify customer records, provision mailboxes, verify DNS, connect to a mail server, or process payments. Counts and statuses reflect PostgreSQL records only.
+After Cloud Run service deployment and domain ownership verification, create the mapping:
 
-### Current implementation roadmap
+```bash
+gcloud beta run domain-mappings create --service samplemvcapp --domain markallendb.org --region REGION
+gcloud beta run domain-mappings describe --domain markallendb.org --region REGION
+```
 
-1. Configure and verify Auth0, PostgreSQL, and the owner subject in Render; apply the existing EF Core migration.
-2. Complete customer portal account, domain, and mailbox workflows.
-3. Add owner administration for customers, domains, and mailbox records, then add audited and confirmed administrative actions.
-4. Integrate DNS verification and the selected mail-server provisioning API.
-5. Add plans, Paystack billing, invoices, notifications, and support workflows.
-6. Add readiness checks, audit logging, automated tests, and operational monitoring.
+Use the DNS records returned by the domain-mapping describe command. Do not guess A, AAAA or CNAME values. DNS verification and certificate provisioning can take time.
+
+## Current service integration limits
+
+Domain DNS status and expiry are stored as portal metadata; automatic DNS lookup, registrar expiry synchronization and domain ownership verification are not connected yet. Mailbox records are not live email accounts. Mailbox deletion removes the app database record; password reset remains disabled until a mail-server integration is configured. Stalwart provisioning, SMTP/IMAP, inbound/outbound mail and Paystack billing are not connected.
+
+## Security and operational notes
+
+- Customer profile and mailbox operations are scoped to the authenticated customer.
+- Profile and mailbox forms use antiforgery validation.
+- Passwords are not stored or displayed by the portal.
+- The owner policy compares the configured owner subject exactly; if it is unset, nobody receives owner access.
+- Keep the existing Render service running until the Cloud Run service, database, Auth0 callback, custom domain and customer workflows have all been verified.
