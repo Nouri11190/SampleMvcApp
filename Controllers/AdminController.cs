@@ -28,7 +28,7 @@ public sealed class AdminController(
                 await db.HostedDomains.CountAsync(x => x.Status != DomainStatus.Active),
                 await db.Mailboxes.CountAsync(x => x.Status != MailboxStatus.Active)));
         }
-        catch (NpgsqlException ex) { logger.LogError(ex, "Owner dashboard query failed."); return DatabaseUnavailable(); }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or TimeoutException) { logger.LogError(ex, "Owner dashboard query failed."); return DatabaseUnavailable(); }
     }
 
     [HttpGet("customers")]
@@ -43,7 +43,7 @@ public sealed class AdminController(
                 .ToListAsync();
             return View(rows);
         }
-        catch (NpgsqlException ex) { logger.LogError(ex, "Owner customer query failed."); return DatabaseUnavailable(); }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or TimeoutException) { logger.LogError(ex, "Owner customer query failed."); return DatabaseUnavailable(); }
     }
 
     [HttpGet("domains")]
@@ -58,7 +58,7 @@ public sealed class AdminController(
                 .ToListAsync();
             return View(rows);
         }
-        catch (NpgsqlException ex) { logger.LogError(ex, "Owner domain query failed."); return DatabaseUnavailable(); }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or TimeoutException) { logger.LogError(ex, "Owner domain query failed."); return DatabaseUnavailable(); }
     }
 
     [HttpGet("mailboxes")]
@@ -74,7 +74,7 @@ public sealed class AdminController(
                 .ToListAsync();
             return View(rows);
         }
-        catch (NpgsqlException ex) { logger.LogError(ex, "Owner mailbox query failed."); return DatabaseUnavailable(); }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or TimeoutException) { logger.LogError(ex, "Owner mailbox query failed."); return DatabaseUnavailable(); }
     }
 
     private IActionResult DatabaseUnavailable()
