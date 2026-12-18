@@ -1,54 +1,77 @@
 # SampleMvcApp
 
-ASP.NET Core MVC application targeting .NET 10 with Auth0 authentication and the first customer-portal foundation for hosted email services.
+ASP.NET Core MVC application targeting .NET 10 with Auth0 authentication and a customer portal foundation for hosted domain and email services.
 
-## Local run
+## Hosting and deployment
+
+The production service is hosted on Render and deploys from the GitHub `main` branch. Render is configured to build the repository's `Dockerfile`.
+
+- Keep the Render web service's branch set to `main`.
+- Work on a feature branch and open a pull request before merging changes into `main`.
+- Render automatically deploys commits merged or pushed to `main`.
+- The container listens on Render's `PORT` environment variable (default 8080).
+- The `/health` endpoint reports process liveness; `/ready` checks PostgreSQL connectivity.
+
+Do not use the Google Cloud Run instructions from older project notes. Google Cloud deployment is not part of the current hosting plan.
+
+## Local development
 
 ```bash
 dotnet restore
 dotnet build -c Release
+dotnet test Tests/SampleMvcApp.Tests/SampleMvcApp.Tests.csproj -c Release
 dotnet run
 ```
 
-## Auth0 configuration
+## Configuration
 
-Set these environment variables in the hosting platform:
-- `AUTH0_DOMAIN`: Auth0 tenant domain, e.g. `tenant.region.auth0.com`
-- `AUTH0_CLIENT_ID`: Auth0 application client ID
-- `AUTH0_CLIENT_SECRET`: Auth0 application client secret (keep it in Render environment variables; never commit the real value)
+Set these values in the Render service environment. Never commit real credentials.
 
-Configure the Auth0 Allowed Callback URL as `https://YOUR-HOST/callback` and Allowed Logout URL as `https://YOUR-HOST/`.
+- `AUTH0_DOMAIN`: Auth0 tenant domain.
+- `AUTH0_CLIENT_ID`: Auth0 application client ID.
+- `AUTH0_CLIENT_SECRET`: Auth0 application client secret.
+- `ADMIN_AUTH0_SUBJECT`: exact Auth0 `sub` claim for the single owner allowed into `/admin`.
+- `DATABASE_URL`: PostgreSQL connection URL, or use `ConnectionStrings__DefaultConnection`.
+- `RENDER_APEX_IPV4`: optional expected Render apex A-record address; defaults to `216.24.57.1`.
+
+Configure Auth0 callback and logout URLs for the active hostname. Keep all secrets in Render environment variables, not in source control. If `ADMIN_AUTH0_SUBJECT` is unset, owner access is denied.
 
 ## Customer portal and PostgreSQL
 
-The authenticated customer portal is available at `/portal` when PostgreSQL is configured. It currently includes:
-- customer records linked to the authenticated Auth0 subject
-- domain registration records with ownership checks and pending DNS status
-- mailbox records associated with customer-owned domains, with a default 1 GB quota field
-- EF Core schema migration in `Migrations/`
+The authenticated customer portal includes:
+- Customer records linked to the authenticated Auth0 subject.
+- Editable customer contact name, email, phone and company. Changing the contact email does not change the Auth0 login identity.
+- Domain records with lifecycle state, DNS-verification state and optional expiry date.
+- A read-only root-domain IPv4 DNS check against the configured Render A-record target.
+- Mailbox records scoped to customer-owned domains, including quota and usage fields.
+- Owner-only administration at `/admin`, `/admin/customers`, `/admin/domains` and `/admin/mailboxes`.
 
-Set `DATABASE_URL` to a PostgreSQL connection URL or set `ConnectionStrings__DefaultConnection` to an ADO.NET connection string. Example format (placeholder only):
+The existing EF Core migrations must be applied to the configured PostgreSQL database before using portal data. Review the target database and take a backup before applying migrations. The application does not automatically migrate the database at startup.
 
-`postgresql://USER:PASSWORD@HOST:5432/DATABASE?sslmode=require`
+## Domain and email integration status
 
-Keep the actual database credentials in Render environment variables. Do not commit them.
+Registrar synchronization, DNS ownership challenges and expiry synchronization are not connected yet. The customer portal includes a read-only root-domain IPv4 check against Render's expected A-record target (configurable with `RENDER_APEX_IPV4`, default `216.24.57.1`). A passing check confirms only that the root name currently resolves to that IPv4 address; it does not prove domain ownership, check `www` CNAME records, or validate email DNS.
 
-Apply the schema from the project directory after the database is provisioned:
+Mailbox entries are database records, not working mailboxes. SMTP/IMAP hosting, mailbox provisioning, password resets and outbound mail are not connected.
 
-```bash
-dotnet ef database update
-```
+A free inbound-forwarding option to evaluate is Cloudflare Email Routing. It requires the domain to use Cloudflare DNS and a verified destination inbox. Enabling it changes MX and related email DNS records. Before enabling it, inspect and preserve any existing MX records and confirm that moving inbound email will not interrupt an existing mail provider. Forwarding is not a full mailbox and does not by itself provide outbound sending.
 
-Without a database connection, the app still starts and the portal displays a database-setup notice. The app does not automatically create a database or silently run migrations at startup.
+Do not mark a domain as email-ready or a mailbox as active until real DNS and message-delivery tests pass.
 
-**Important current limitation:** Domain and mailbox entries are database records only. DNS verification, Stalwart mailbox provisioning, inbound/outbound mail, Paystack subscriptions, and customer billing are not connected yet. Do not advertise mailbox records as working email accounts.
+## Custom domain on Render
 
-## Render
+Add the root domain and `www` hostname to the Render service's Custom Domains settings, then configure DNS using the exact targets shown by Render.
 
-Create a Docker web service from this repository. Use the repository root as the Docker build context and `Dockerfile` as the Dockerfile path. Set the three Auth0 variables above in the service environment. Add `DATABASE_URL` only after a PostgreSQL database has been provisioned.
+Typical records for this service are:
+- `www`: CNAME to `samplemvcapp-skq7.onrender.com`.
+- Root/apex: use the DNS provider's ALIAS/ANAME or CNAME-flattening feature if supported; otherwise use the A-record target shown by Render (currently documented by Render as `216.24.57.1`).
 
-Health endpoint: `/health`.
+DNS providers differ. Inspect existing records before changing anything, especially MX and TXT records used for email. Remove conflicting AAAA records only after checking the provider's current records and Render's instructions. After DNS changes propagate, verify both hostnames in Render and wait for TLS certificate issuance.
 
-## Security notes
+## Security and operational notes
 
-No credentials are committed. Logout is POST-only with antiforgery validation. Return URLs are restricted to local URLs. Customer domain and mailbox queries are scoped to the authenticated account.
+- Customer profile and mailbox operations are scoped to the authenticated customer.
+- Forms use antiforgery validation.
+- Passwords are not stored or displayed by the portal.
+- The owner policy compares the configured owner subject exactly; if unset, nobody receives owner access.
+- Keep the existing Render service available until all changes have passed CI and the updated production deployment has been verified.

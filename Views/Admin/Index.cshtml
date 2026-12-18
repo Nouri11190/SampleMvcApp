@@ -1,0 +1,19 @@
+@model SampleMvcApp.Controllers.AdminDashboardViewModel
+@{ ViewData["Title"] = "Owner dashboard"; }
+<p class="eyebrow">OWNER CONTROL PANEL</p><h1>Platform overview</h1>
+<p class="muted">A live summary of records currently stored in the application database.</p>
+<div class="stat-grid">
+<section class="stat-card"><span>Customers</span><strong>@Model.CustomerCount</strong></section>
+<section class="stat-card"><span>Registered domains</span><strong>@Model.DomainCount</strong></section>
+<section class="stat-card"><span>Mailbox records</span><strong>@Model.MailboxCount</strong></section>
+<section class="stat-card"><span>Active domains</span><strong>@Model.ActiveDomainCount</strong></section>
+<section class="stat-card"><span>Active mailboxes</span><strong>@Model.ActiveMailboxCount</strong></section>
+<section class="stat-card"><span>Domains needing attention</span><strong>@Model.DomainsNeedingAttention</strong></section>
+<section class="stat-card"><span>Mailboxes needing attention</span><strong>@Model.MailboxesNeedingAttention</strong></section>
+</div>
+<section class="portal-links">
+<a class="panel" href="/admin/customers"><h3>Customers</h3><p>Review registered customer accounts.</p></a>
+<a class="panel" href="/admin/domains"><h3>All domains</h3><p>Review domain ownership and recorded status.</p></a>
+<a class="panel" href="/admin/mailboxes"><h3>All mailboxes</h3><p>Review mailbox records and quota data.</p></a>
+</section>
+<p class="notice">These figures count database records. They do not confirm live DNS verification, email delivery, or mail-server health.</p>

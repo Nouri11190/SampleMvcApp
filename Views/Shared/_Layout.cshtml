@@ -1,3 +1,4 @@
+@inject IConfiguration Configuration
 <!doctype html>
 <html lang="en">
 <head>
@@ -11,7 +12,12 @@
 <a href="/">Home</a>
 @if (User.Identity?.IsAuthenticated ?? false) {
 <a href="/portal">Customer portal</a>
-<a href="/account/profile">Profile</a>
+@if (!string.IsNullOrWhiteSpace(Configuration["ADMIN_AUTH0_SUBJECT"]) &&
+    string.Equals(User.FindFirst("sub")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+        Configuration["ADMIN_AUTH0_SUBJECT"], StringComparison.Ordinal)) {
+<a href="/admin">Owner admin</a>
+}
+<a href="/portal/profile">Profile</a>
 <a href="/directory">Directory</a>
 <form method="post" action="/account/logout">@Html.AntiForgeryToken()<button type="submit">Log out</button></form>
 } else { <a href="/account/login">Log in</a> }

@@ -1,6 +1,6 @@
 @model SampleMvcApp.Services.PortalDashboardViewModel
 @{ ViewData["Title"] = "Customer dashboard"; }
-<section class="portal-heading"><div><p class="eyebrow">CUSTOMER PORTAL</p><h1>Welcome, @Model.DisplayName</h1><p class="muted">@Model.Email</p></div><a class="button" href="/portal/domains">Add a domain</a></section>
+<section class="portal-heading"><div><p class="eyebrow">CUSTOMER PORTAL</p><h1>Welcome, @Model.DisplayName</h1><p class="muted">@Model.Email</p></div><div class="form-actions"><a class="button button-secondary" href="/portal/profile">Edit profile</a><a class="button" href="/portal/domains">Add a domain</a></div></section>
 <div class="stat-grid"><section class="stat-card"><span>Domains</span><strong>@Model.DomainCount</strong></section><section class="stat-card"><span>Mailbox records</span><strong>@Model.MailboxCount</strong></section><section class="stat-card"><span>Mail service</span><strong class="status-pending">Not connected</strong></section></div>
 <section class="panel"><div class="section-heading"><h2>Your domains</h2><a href="/portal/domains">Manage domains</a></div>
 @if (Model.Domains.Count == 0) { <p class="muted">No domains have been added. Add a domain to begin setting up email hosting.</p> }

@@ -3,10 +3,10 @@ WORKDIR /src
 COPY . .
 RUN dotnet restore
 RUN dotnet publish -c Release -o /app/publish --no-restore
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app/publish .
-ENV ASPNETCORE_URLS=http://0.0.0.0:10000
 ENV ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
-EXPOSE 10000
-ENTRYPOINT ["dotnet","SampleMvcApp.dll"]
+EXPOSE 8080
+ENTRYPOINT ["/bin/sh", "-c", "export ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080}; exec dotnet SampleMvcApp.dll"]

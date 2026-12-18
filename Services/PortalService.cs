@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Security.Claims;
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using SampleMvcApp.Data;
 using SampleMvcApp.Models;
@@ -12,18 +10,27 @@ public sealed class PortalService(AppDbContext db)
     public async Task<PortalDashboardViewModel> GetDashboardAsync(ClaimsPrincipal principal)
     {
         var account = await GetOrCreateAccountAsync(principal);
-        var domains = await db.HostedDomains
-            .Where(x => x.CustomerAccountId == account.Id)
-            .Include(x => x.Mailboxes)
-            .OrderBy(x => x.Name)
-            .ToListAsync();
+        var domains = await db.HostedDomains.Where(x => x.CustomerAccountId == account.Id)
+            .Include(x => x.Mailboxes).OrderBy(x => x.Name).ToListAsync();
+        return new PortalDashboardViewModel(account.DisplayName, account.Email, domains.Count,
+            domains.Sum(x => x.Mailboxes.Count), domains);
+    }
 
-        return new PortalDashboardViewModel(
-            account.DisplayName,
-            account.Email,
-            domains.Count,
-            domains.Sum(x => x.Mailboxes.Count),
-            domains);
+    public async Task<CustomerProfileInput> GetProfileAsync(ClaimsPrincipal principal)
+    {
+        var account = await GetOrCreateAccountAsync(principal);
+        return new CustomerProfileInput { DisplayName = account.DisplayName, Email = account.Email,
+            Phone = account.Phone, CompanyName = account.CompanyName };
+    }
+
+    public async Task UpdateProfileAsync(ClaimsPrincipal principal, CustomerProfileInput input)
+    {
+        var account = await GetOrCreateAccountAsync(principal);
+        account.DisplayName = input.DisplayName.Trim();
+        account.Email = input.Email.Trim().ToLowerInvariant();
+        account.Phone = input.Phone.Trim();
+        account.CompanyName = input.CompanyName.Trim();
+        await db.SaveChangesAsync();
     }
 
     public async Task<List<HostedDomain>> GetDomainsAsync(ClaimsPrincipal principal)
@@ -36,85 +43,77 @@ public sealed class PortalService(AppDbContext db)
     public async Task AddDomainAsync(ClaimsPrincipal principal, string input)
     {
         var account = await GetOrCreateAccountAsync(principal);
-        var domain = NormalizeDomain(input);
+        var domain = AddressValidator.NormalizeDomain(input);
         if (await db.HostedDomains.AnyAsync(x => x.Name == domain))
             throw new InvalidOperationException("That domain is already registered.");
+        db.HostedDomains.Add(new HostedDomain { CustomerAccountId = account.Id, Name = domain,
+            Status = DomainStatus.PendingDns, DnsStatus = DnsVerificationStatus.NotChecked });
+        await db.SaveChangesAsync();
+    }
 
-        db.HostedDomains.Add(new HostedDomain
-        {
-            CustomerAccountId = account.Id,
-            Name = domain,
-            Status = DomainStatus.PendingDns
-        });
+    public async Task UpdateDomainDnsStatusAsync(ClaimsPrincipal principal, Guid domainId, DnsVerificationStatus status)
+    {
+        var account = await GetOrCreateAccountAsync(principal);
+        var domain = await db.HostedDomains.SingleOrDefaultAsync(x =>
+            x.Id == domainId && x.CustomerAccountId == account.Id);
+        if (domain is null) throw new InvalidOperationException("The selected domain was not found in your account.");
+        // DNS A-record matching is not proof of domain ownership; keep lifecycle status separate.
+        domain.DnsStatus = status;
         await db.SaveChangesAsync();
     }
 
     public async Task AddMailboxAsync(ClaimsPrincipal principal, Guid domainId, string input)
     {
         var account = await GetOrCreateAccountAsync(principal);
-        var localPart = (input ?? "").Trim().ToLowerInvariant();
-        if (!Regex.IsMatch(localPart, @"^[a-z0-9][a-z0-9._+-]{0,63}$"))
-            throw new InvalidOperationException("Use 1–64 characters: letters, numbers, dots, underscores, plus signs or hyphens.");
-
+        var localPart = AddressValidator.NormalizeMailboxLocalPart(input);
         var domain = await db.HostedDomains.SingleOrDefaultAsync(x =>
             x.Id == domainId && x.CustomerAccountId == account.Id);
         if (domain is null) throw new InvalidOperationException("The selected domain was not found in your account.");
-
         if (await db.Mailboxes.AnyAsync(x => x.HostedDomainId == domainId && x.LocalPart == localPart))
             throw new InvalidOperationException("That mailbox already exists.");
+        db.Mailboxes.Add(new Mailbox { HostedDomainId = domainId, LocalPart = localPart,
+            QuotaBytes = 1_073_741_824, Status = MailboxStatus.PendingProvisioning });
+        await db.SaveChangesAsync();
+    }
 
-        db.Mailboxes.Add(new Mailbox
-        {
-            HostedDomainId = domainId,
-            LocalPart = localPart,
-            QuotaBytes = 1_073_741_824,
-            Status = MailboxStatus.PendingProvisioning
-        });
+    public async Task DeleteMailboxAsync(ClaimsPrincipal principal, Guid mailboxId)
+    {
+        var account = await GetOrCreateAccountAsync(principal);
+        var mailbox = await db.Mailboxes.SingleOrDefaultAsync(x =>
+            x.Id == mailboxId && x.HostedDomain!.CustomerAccountId == account.Id);
+        if (mailbox is null) throw new InvalidOperationException("The mailbox was not found in your account.");
+        db.Mailboxes.Remove(mailbox);
         await db.SaveChangesAsync();
     }
 
     private async Task<CustomerAccount> GetOrCreateAccountAsync(ClaimsPrincipal principal)
     {
-        var subject = principal.FindFirst("sub")?.Value
-            ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var subject = principal.FindFirst("sub")?.Value ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrWhiteSpace(subject))
             throw new InvalidOperationException("The signed-in identity does not contain a stable subject identifier.");
-
         var account = await db.CustomerAccounts.SingleOrDefaultAsync(x => x.AuthSubject == subject);
         if (account is not null) return account;
-
-        account = new CustomerAccount
-        {
-            AuthSubject = subject,
+        account = new CustomerAccount { AuthSubject = subject,
             Email = principal.FindFirst("email")?.Value ?? "",
-            DisplayName = principal.FindFirst("name")?.Value
-                ?? principal.FindFirst("nickname")?.Value
-                ?? principal.Identity?.Name
-                ?? "Customer"
-        };
+            DisplayName = principal.FindFirst("name")?.Value ?? principal.FindFirst("nickname")?.Value
+                ?? principal.Identity?.Name ?? "Customer" };
         db.CustomerAccounts.Add(account);
-        await db.SaveChangesAsync();
-        return account;
+        try { await db.SaveChangesAsync(); return account; }
+        catch (DbUpdateException ex) when (IsAuthSubjectUniqueViolation(ex))
+        {
+            db.Entry(account).State = EntityState.Detached;
+            var concurrentlyCreated = await db.CustomerAccounts.SingleOrDefaultAsync(x => x.AuthSubject == subject);
+            if (concurrentlyCreated is not null) return concurrentlyCreated;
+            throw;
+        }
     }
 
-    private static string NormalizeDomain(string input)
-    {
-        var value = (input ?? "").Trim().TrimEnd('.');
-        try { value = new IdnMapping().GetAscii(value).ToLowerInvariant(); }
-        catch (ArgumentException) { throw new InvalidOperationException("Enter a valid international or standard domain name."); }
-
-        if (value.Length > 253 || !value.Contains('.') ||
-            Uri.CheckHostName(value) != UriHostNameType.Dns ||
-            value.Split('.').Any(label => label.Length is 0 or > 63))
-            throw new InvalidOperationException("Enter a valid domain name, such as example.com.");
-
-        return value;
-    }
+    private static bool IsAuthSubjectUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is Npgsql.PostgresException {
+            SqlState: Npgsql.PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_CustomerAccounts_AuthSubject"
+        };
 }
 
-public sealed record PortalDashboardViewModel(
-    string DisplayName,
-    string Email,
-    int DomainCount,
-    int MailboxCount,
-    IReadOnlyList<HostedDomain> Domains);
+public sealed record PortalDashboardViewModel(string DisplayName, string Email, int DomainCount,
+    int MailboxCount, IReadOnlyList<HostedDomain> Domains);

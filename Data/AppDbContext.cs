@@ -18,6 +18,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(x => x.AuthSubject).HasMaxLength(200).IsRequired();
             entity.Property(x => x.Email).HasMaxLength(320);
             entity.Property(x => x.DisplayName).HasMaxLength(160);
+            entity.Property(x => x.Phone).HasMaxLength(32);
+            entity.Property(x => x.CompanyName).HasMaxLength(160);
         });
 
         modelBuilder.Entity<HostedDomain>(entity =>
@@ -26,6 +28,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(x => x.Name).IsUnique();
             entity.Property(x => x.Name).HasMaxLength(253).IsRequired();
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.DnsStatus).HasConversion<string>().HasMaxLength(32);
             entity.HasOne(x => x.CustomerAccount).WithMany(x => x.Domains)
                 .HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Cascade);
         });

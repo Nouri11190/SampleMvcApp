@@ -1,10 +1,13 @@
 @model UserProfileViewModel
 @{ ViewData["Title"] = "Profile"; }
-<h1>Your profile</h1><section class="panel">
+<p class="eyebrow">ACCOUNT</p><h1>Your profile</h1>
+<section class="panel profile-panel">
 @if (!string.IsNullOrWhiteSpace(Model.PictureUrl) && Uri.TryCreate(Model.PictureUrl, UriKind.Absolute, out var pic) && pic.Scheme == Uri.UriSchemeHttps) {
 <img class="avatar" src="@Model.PictureUrl" alt="Profile picture" />
 }
-<h2>@Model.Name</h2><p>@Model.Email</p><dl>
-<dt>Email verified</dt><dd>@Model.EmailVerified</dd>
-<dt>Subject</dt><dd>@Model.Subject</dd></dl>
-<a href="/account/claims">View selected claims</a></section>
+<h2>@Model.Name</h2>
+@if (!string.IsNullOrWhiteSpace(Model.Email)) { <p>@Model.Email</p> } else { <p class="muted">No email address was provided by your sign-in provider.</p> }
+<div class="profile-detail"><span>Email verification</span>@if (string.Equals(Model.EmailVerified, "true", StringComparison.OrdinalIgnoreCase)) { <strong class="status-good">Verified</strong> } else { <strong class="status-pending">Not verified / unavailable</strong> }</div>
+<p class="muted">Your name and email are managed by your secure sign-in provider. Profile editing will be available through account settings when that integration is added.</p>
+<a class="button" href="/portal">Go to customer portal</a>
+</section>
