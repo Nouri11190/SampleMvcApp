@@ -64,6 +64,41 @@ public sealed class PortalServiceIsolationTests
         Assert.Equal(MailboxStatus.PendingProvisioning, mailbox.Status);
     }
 
+    [Fact]
+    public async Task UpdateDomainDnsStatusAsync_UpdatesOnlyTheSignedInCustomersDomain()
+    {
+        await using var db = CreateDb();
+        var account = new CustomerAccount { AuthSubject = "auth0|dns-owner", Email = "owner@example.com" };
+        db.CustomerAccounts.Add(account);
+        var domain = new HostedDomain { CustomerAccountId = account.Id, Name = "dns-owner.example" };
+        db.HostedDomains.Add(domain);
+        await db.SaveChangesAsync();
+
+        var service = new PortalService(db);
+        await service.UpdateDomainDnsStatusAsync(User("auth0|dns-owner"), domain.Id, DnsVerificationStatus.Verified);
+
+        Assert.Equal(DnsVerificationStatus.Verified, domain.DnsStatus);
+        Assert.Equal(DomainStatus.Verified, domain.Status);
+    }
+
+    [Fact]
+    public async Task UpdateDomainDnsStatusAsync_RejectsAnotherCustomersDomain()
+    {
+        await using var db = CreateDb();
+        var owner = new CustomerAccount { AuthSubject = "auth0|real-owner", Email = "owner@example.com" };
+        db.CustomerAccounts.Add(owner);
+        var domain = new HostedDomain { CustomerAccountId = owner.Id, Name = "private-dns.example" };
+        db.HostedDomains.Add(domain);
+        await db.SaveChangesAsync();
+
+        var service = new PortalService(db);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateDomainDnsStatusAsync(User("auth0|other-customer"), domain.Id, DnsVerificationStatus.Verified));
+
+        Assert.Equal(DnsVerificationStatus.NotChecked, domain.DnsStatus);
+        Assert.Equal(DomainStatus.PendingDns, domain.Status);
+    }
+
     private static AppDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
