@@ -9,8 +9,7 @@ namespace SampleMvcApp.Controllers;
 
 [Authorize(Policy = "OwnerOnly")]
 [Route("admin")]
-public sealed class AdminController(
-    ILogger<AdminController> logger) : Controller
+public sealed class AdminController(ILogger<AdminController> logger) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -19,16 +18,30 @@ public sealed class AdminController(
         if (db is null) return DatabaseUnavailable();
         try
         {
-            return View(new AdminDashboardViewModel(
+            var model = new AdminDashboardViewModel(
                 await db.CustomerAccounts.CountAsync(),
                 await db.HostedDomains.CountAsync(),
                 await db.Mailboxes.CountAsync(),
                 await db.HostedDomains.CountAsync(x => x.Status == DomainStatus.Active),
                 await db.Mailboxes.CountAsync(x => x.Status == MailboxStatus.Active),
                 await db.HostedDomains.CountAsync(x => x.Status != DomainStatus.Active),
-                await db.Mailboxes.CountAsync(x => x.Status != MailboxStatus.Active)));
+                await db.Mailboxes.CountAsync(x => x.Status != MailboxStatus.Active),
+                await db.HostedDomains.CountAsync(x => x.DnsStatus == DnsVerificationStatus.Verified),
+                await db.HostedDomains.CountAsync(x => x.DnsStatus == DnsVerificationStatus.NotChecked),
+                await db.Database.CanConnectAsync(),
+                await db.CustomerAccounts.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(5)
+                    .Select(x => new AdminRecentCustomer(x.DisplayName, x.Email, x.CreatedAt)).ToListAsync(),
+                await db.HostedDomains.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(5)
+                    .Select(x => new AdminRecentDomain(x.Name, x.CustomerAccount!.Email, x.Status.ToString(), x.DnsStatus.ToString(), x.CreatedAt)).ToListAsync(),
+                await db.Mailboxes.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(5)
+                    .Select(x => new AdminRecentMailbox(x.LocalPart + "@" + x.HostedDomain!.Name, x.HostedDomain.CustomerAccount!.Email, x.Status.ToString(), x.CreatedAt)).ToListAsync());
+            return View(model);
         }
-        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or TimeoutException) { logger.LogError(ex, "Owner dashboard query failed."); return DatabaseUnavailable(); }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or TimeoutException)
+        {
+            logger.LogError(ex, "Owner dashboard query failed.");
+            return DatabaseUnavailable();
+        }
     }
 
     [HttpGet("customers")]
@@ -84,8 +97,14 @@ public sealed class AdminController(
     }
 }
 
-public sealed record AdminDashboardViewModel(int CustomerCount, int DomainCount, int MailboxCount,
-    int ActiveDomainCount, int ActiveMailboxCount, int DomainsNeedingAttention, int MailboxesNeedingAttention);
+public sealed record AdminDashboardViewModel(
+    int CustomerCount, int DomainCount, int MailboxCount, int ActiveDomainCount, int ActiveMailboxCount,
+    int DomainsNeedingAttention, int MailboxesNeedingAttention, int DnsVerifiedCount, int DnsNotCheckedCount,
+    bool DatabaseConnected, IReadOnlyList<AdminRecentCustomer> RecentCustomers,
+    IReadOnlyList<AdminRecentDomain> RecentDomains, IReadOnlyList<AdminRecentMailbox> RecentMailboxes);
+public sealed record AdminRecentCustomer(string DisplayName, string Email, DateTimeOffset CreatedAt);
+public sealed record AdminRecentDomain(string Name, string CustomerEmail, string Status, string DnsStatus, DateTimeOffset CreatedAt);
+public sealed record AdminRecentMailbox(string Address, string CustomerEmail, string Status, DateTimeOffset CreatedAt);
 public sealed record AdminCustomerRow(Guid Id, string DisplayName, string Email, DateTimeOffset CreatedAt, int DomainCount, int MailboxCount);
 public sealed record AdminDomainRow(Guid Id, string Name, string Status, string CustomerEmail, int MailboxCount, DateTimeOffset CreatedAt);
 public sealed record AdminMailboxRow(Guid Id, string Address, string Status, string CustomerEmail, long QuotaBytes, long UsedBytes, DateTimeOffset CreatedAt);
