@@ -89,10 +89,29 @@ public sealed class PortalService(AppDbContext db)
                 ?? "Customer"
         };
         db.CustomerAccounts.Add(account);
-        await db.SaveChangesAsync();
-        return account;
+        try
+        {
+            await db.SaveChangesAsync();
+            return account;
+        }
+        catch (DbUpdateException ex) when (IsAuthSubjectUniqueViolation(ex))
+        {
+            // Another request may have created this account after our initial lookup.
+            // The unique database index is the concurrency authority; reuse that row.
+            db.Entry(account).State = EntityState.Detached;
+            var concurrentlyCreated = await db.CustomerAccounts
+                .SingleOrDefaultAsync(x => x.AuthSubject == subject);
+            if (concurrentlyCreated is not null) return concurrentlyCreated;
+            throw;
+        }
     }
 
+    private static bool IsAuthSubjectUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is Npgsql.PostgresException
+        {
+            SqlState: Npgsql.PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_CustomerAccounts_AuthSubject"
+        };
 }
 
 public sealed record PortalDashboardViewModel(
