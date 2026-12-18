@@ -57,11 +57,8 @@ public sealed class PortalService(AppDbContext db)
         var domain = await db.HostedDomains.SingleOrDefaultAsync(x =>
             x.Id == domainId && x.CustomerAccountId == account.Id);
         if (domain is null) throw new InvalidOperationException("The selected domain was not found in your account.");
+        // DNS A-record matching is not proof of domain ownership; keep lifecycle status separate.
         domain.DnsStatus = status;
-        if (status == DnsVerificationStatus.Verified && domain.Status == DomainStatus.PendingDns)
-            domain.Status = DomainStatus.Verified;
-        else if (status == DnsVerificationStatus.Failed && domain.Status == DomainStatus.Verified)
-            domain.Status = DomainStatus.PendingDns;
         await db.SaveChangesAsync();
     }
 
