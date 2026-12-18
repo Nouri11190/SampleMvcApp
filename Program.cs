@@ -81,3 +81,5 @@ app.MapGet("/ready", async (IServiceProvider services, ILogger<Program> logger) 
 });
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
 app.Run();
+
+public partial class Program { }
