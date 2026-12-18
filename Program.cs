@@ -7,6 +7,7 @@ using SampleMvcApp.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton<DomainDnsVerifier>();
 
 var domain = builder.Configuration["AUTH0_DOMAIN"];
 var clientId = builder.Configuration["AUTH0_CLIENT_ID"];
