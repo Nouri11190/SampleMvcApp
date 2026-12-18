@@ -59,9 +59,9 @@ public sealed class PortalController(IConfiguration configuration, IServiceProvi
     {
         if (!DatabaseReady()) return DatabaseUnavailable();
         try { await Portal!.AddDomainAsync(User, domain); TempData["Notice"] = "Domain added. Configure the DNS records shown by your mail provider when that integration is available."; }
-        catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
-        catch (DbUpdateException ex) { logger.LogError(ex, "Domain creation failed."); TempData["Error"] = "The domain could not be saved. Check that it is not already registered."; }
-        catch (NpgsqlException ex) { logger.LogError(ex, "Domain creation failed."); TempData["Error"] = "The database request failed. Try again later."; }
+        catch (InvalidOperationException ex) { TempData["DomainError"] = ex.Message; }
+        catch (DbUpdateException ex) { logger.LogError(ex, "Domain creation failed."); TempData["DomainError"] = "The domain could not be saved. Check that it is not already registered."; }
+        catch (NpgsqlException ex) { logger.LogError(ex, "Domain creation failed."); TempData["DomainError"] = "The database request failed. Try again later."; }
         return RedirectToAction(nameof(Domains));
     }
 
@@ -79,9 +79,9 @@ public sealed class PortalController(IConfiguration configuration, IServiceProvi
     {
         if (!DatabaseReady()) return DatabaseUnavailable();
         try { await Portal!.AddMailboxAsync(User, domainId, localPart); TempData["Notice"] = "Mailbox record created. Mail-server provisioning is not yet connected."; }
-        catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
-        catch (DbUpdateException ex) { logger.LogError(ex, "Mailbox creation failed."); TempData["Error"] = "The mailbox could not be saved. Check whether it already exists."; }
-        catch (NpgsqlException ex) { logger.LogError(ex, "Mailbox creation failed."); TempData["Error"] = "The database request failed. Try again later."; }
+        catch (InvalidOperationException ex) { TempData["MailboxError"] = ex.Message; }
+        catch (DbUpdateException ex) { logger.LogError(ex, "Mailbox creation failed."); TempData["MailboxError"] = "The mailbox could not be saved. Check whether it already exists."; }
+        catch (NpgsqlException ex) { logger.LogError(ex, "Mailbox creation failed."); TempData["MailboxError"] = "The database request failed. Try again later."; }
         return RedirectToAction(nameof(Mailboxes));
     }
 

@@ -5,7 +5,7 @@
 @if (TempData["Error"] is string error) { <p class="error" role="alert">@error</p> }
 <section class="panel"><h2>Create mailbox record</h2><p class="muted">Create an address record under one of your registered domains.</p>
 @if (Model.Count == 0) { <p class="muted">Add a domain before creating mailbox records.</p> }
-else { <form method="post" action="/portal/mailboxes" class="inline-form">@Html.AntiForgeryToken()<label for="localPart">Mailbox name</label><input id="localPart" name="localPart" placeholder="info" required maxlength="64" autocomplete="off" /><label for="domainId">Domain</label><select id="domainId" name="domainId" required>@foreach (var d in Model) { <option value="@d.Id">@d.Name</option> }</select><button type="submit">Create mailbox record</button></form> }
+else { <form method="post" action="/portal/mailboxes" class="inline-form">@Html.AntiForgeryToken()<label for="localPart">Mailbox name</label><input id="localPart" name="localPart" placeholder="info" required maxlength="64" autocomplete="off" /><span class="field-error" role="alert">@TempData["MailboxError"]</span><label for="domainId">Domain</label><select id="domainId" name="domainId" required>@foreach (var d in Model) { <option value="@d.Id">@d.Name</option> }</select><button type="submit">Create mailbox record</button></form> }
 </section>
 @foreach (var d in Model) {
 <section class="panel"><h2>@d.Name</h2>
