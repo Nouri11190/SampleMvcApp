@@ -14,7 +14,7 @@ else { <div class="table-scroll"><table><thead><tr><th>Domain</th><th>Status</th
     var next = expired || d.Status == SampleMvcApp.Models.DomainStatus.Expired ? "Renew the domain with your registrar." :
         d.Status == SampleMvcApp.Models.DomainStatus.Active ? "Keep DNS records in place and renew before expiry." :
         d.DnsStatus == SampleMvcApp.Models.DnsVerificationStatus.Failed ? "Review DNS records and retry verification." :
-        d.DnsStatus == SampleMvcApp.Models.DnsVerificationStatus.Verified ? "DNS is verified; wait for mail provisioning." :
+        d.DnsStatus == SampleMvcApp.Models.DnsVerificationStatus.Verified ? "Render's IPv4 A-record target matches. Complete ownership checks before activation." :
         "Add the required DNS records, then verify ownership.";
     <tr>
         <td>@d.Name @if (string.Equals(d.Name, "markallendb.org", StringComparison.OrdinalIgnoreCase)) { <span class="reference-tag">Reference domain</span> }</td>
