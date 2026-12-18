@@ -17,7 +17,7 @@
         Configuration["ADMIN_AUTH0_SUBJECT"], StringComparison.Ordinal)) {
 <a href="/admin">Owner admin</a>
 }
-<a href="/account/profile">Profile</a>
+<a href="/portal/profile">Profile</a>
 <a href="/directory">Directory</a>
 <form method="post" action="/account/logout">@Html.AntiForgeryToken()<button type="submit">Log out</button></form>
 } else { <a href="/account/login">Log in</a> }
