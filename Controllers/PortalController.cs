@@ -9,9 +9,7 @@ namespace SampleMvcApp.Controllers;
 
 [Authorize]
 [Route("portal")]
-public sealed class PortalController(
-    IConfiguration configuration,
-    IServiceProvider services,
+public sealed class PortalController(IConfiguration configuration, IServiceProvider services,
     ILogger<PortalController> logger) : Controller
 {
     private PortalService? Portal => services.GetService<PortalService>();
@@ -38,19 +36,8 @@ public sealed class PortalController(
     {
         if (!DatabaseReady()) return DatabaseUnavailable();
         if (!ModelState.IsValid) return View(input);
-        try
-        {
-            await Portal!.UpdateProfileAsync(User, input);
-            TempData["Notice"] = "Your contact profile has been saved.";
-            return RedirectToAction(nameof(Profile));
-        }
-        catch (NpgsqlException ex)
-        {
-            logger.LogError(ex, "Customer profile update failed.");
-            ModelState.AddModelError(string.Empty, "We could not save your profile. Please try again.");
-            return View(input);
-        }
-        catch (DbUpdateException ex)
+        try { await Portal!.UpdateProfileAsync(User, input); TempData["Notice"] = "Your contact profile has been saved."; return RedirectToAction(nameof(Profile)); }
+        catch (Exception ex) when (ex is NpgsqlException or DbUpdateException)
         {
             logger.LogError(ex, "Customer profile update failed.");
             ModelState.AddModelError(string.Empty, "We could not save your profile. Please try again.");
@@ -71,7 +58,7 @@ public sealed class PortalController(
     public async Task<IActionResult> AddDomain(string domain)
     {
         if (!DatabaseReady()) return DatabaseUnavailable();
-        try { await Portal!.AddDomainAsync(User, domain); TempData["Notice"] = "Domain added. DNS verification is still required."; }
+        try { await Portal!.AddDomainAsync(User, domain); TempData["Notice"] = "Domain added. Configure the DNS records shown by your mail provider when that integration is available."; }
         catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
         catch (DbUpdateException ex) { logger.LogError(ex, "Domain creation failed."); TempData["Error"] = "The domain could not be saved. Check that it is not already registered."; }
         catch (NpgsqlException ex) { logger.LogError(ex, "Domain creation failed."); TempData["Error"] = "The database request failed. Try again later."; }
@@ -98,8 +85,19 @@ public sealed class PortalController(
         return RedirectToAction(nameof(Mailboxes));
     }
 
-    private bool DatabaseReady() =>
-        !string.IsNullOrWhiteSpace(configuration["DATABASE_URL"]) ||
+    [HttpPost("mailboxes/{mailboxId:guid}/delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteMailbox(Guid mailboxId)
+    {
+        if (!DatabaseReady()) return DatabaseUnavailable();
+        try { await Portal!.DeleteMailboxAsync(User, mailboxId); TempData["Notice"] = "Mailbox record deleted."; }
+        catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
+        catch (Exception ex) when (ex is NpgsqlException or DbUpdateException)
+        { logger.LogError(ex, "Mailbox deletion failed."); TempData["Error"] = "The mailbox could not be deleted. Please try again."; }
+        return RedirectToAction(nameof(Mailboxes));
+    }
+
+    private bool DatabaseReady() => !string.IsNullOrWhiteSpace(configuration["DATABASE_URL"]) ||
         !string.IsNullOrWhiteSpace(configuration.GetConnectionString("DefaultConnection"));
 
     private IActionResult DatabaseUnavailable()

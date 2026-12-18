@@ -19,6 +19,8 @@ public sealed class HostedDomain
     public CustomerAccount? CustomerAccount { get; set; }
     public string Name { get; set; } = "";
     public DomainStatus Status { get; set; } = DomainStatus.PendingDns;
+    public DnsVerificationStatus DnsStatus { get; set; } = DnsVerificationStatus.NotChecked;
+    public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public ICollection<Mailbox> Mailboxes { get; set; } = new List<Mailbox>();
 }
@@ -35,5 +37,6 @@ public sealed class Mailbox
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-public enum DomainStatus { PendingDns, Verified, Provisioning, Active, Suspended, Failed }
+public enum DomainStatus { PendingDns, Verified, Provisioning, Active, Suspended, Failed, Expired }
+public enum DnsVerificationStatus { NotChecked, Pending, Verified, Failed }
 public enum MailboxStatus { PendingProvisioning, Active, Suspended, Failed }

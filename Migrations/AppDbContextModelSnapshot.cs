@@ -16,8 +16,7 @@ namespace SampleMvcApp.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.16")
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
@@ -30,24 +29,19 @@ namespace SampleMvcApp.Migrations
                 b.Property<string>("DisplayName").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
                 b.Property<string>("Email").IsRequired().HasMaxLength(320).HasColumnType("character varying(320)");
                 b.Property<string>("Phone").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
-                b.HasKey("Id");
-                b.HasIndex("AuthSubject").IsUnique();
-                b.ToTable("CustomerAccounts");
+                b.HasKey("Id"); b.HasIndex("AuthSubject").IsUnique(); b.ToTable("CustomerAccounts");
             });
-
             modelBuilder.Entity("SampleMvcApp.Models.HostedDomain", b =>
             {
                 b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
                 b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
                 b.Property<Guid>("CustomerAccountId").HasColumnType("uuid");
+                b.Property<string>("DnsStatus").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+                b.Property<DateTimeOffset?>("ExpiresAt").HasColumnType("timestamp with time zone");
                 b.Property<string>("Name").IsRequired().HasMaxLength(253).HasColumnType("character varying(253)");
                 b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
-                b.HasKey("Id");
-                b.HasIndex("CustomerAccountId");
-                b.HasIndex("Name").IsUnique();
-                b.ToTable("HostedDomains");
+                b.HasKey("Id"); b.HasIndex("CustomerAccountId"); b.HasIndex("Name").IsUnique(); b.ToTable("HostedDomains");
             });
-
             modelBuilder.Entity("SampleMvcApp.Models.Mailbox", b =>
             {
                 b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
@@ -57,27 +51,20 @@ namespace SampleMvcApp.Migrations
                 b.Property<long>("QuotaBytes").HasColumnType("bigint");
                 b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
                 b.Property<long>("UsedBytes").HasColumnType("bigint");
-                b.HasKey("Id");
-                b.HasIndex("HostedDomainId", "LocalPart").IsUnique();
-                b.ToTable("Mailboxes");
+                b.HasKey("Id"); b.HasIndex("HostedDomainId", "LocalPart").IsUnique(); b.ToTable("Mailboxes");
             });
-
             modelBuilder.Entity("SampleMvcApp.Models.HostedDomain", b =>
             {
-                b.HasOne("SampleMvcApp.Models.CustomerAccount", "CustomerAccount")
-                    .WithMany("Domains").HasForeignKey("CustomerAccountId")
-                    .OnDelete(DeleteBehavior.Cascade).IsRequired();
+                b.HasOne("SampleMvcApp.Models.CustomerAccount", "CustomerAccount").WithMany("Domains")
+                    .HasForeignKey("CustomerAccountId").OnDelete(DeleteBehavior.Cascade).IsRequired();
                 b.Navigation("CustomerAccount");
             });
-
             modelBuilder.Entity("SampleMvcApp.Models.Mailbox", b =>
             {
-                b.HasOne("SampleMvcApp.Models.HostedDomain", "HostedDomain")
-                    .WithMany("Mailboxes").HasForeignKey("HostedDomainId")
-                    .OnDelete(DeleteBehavior.Cascade).IsRequired();
+                b.HasOne("SampleMvcApp.Models.HostedDomain", "HostedDomain").WithMany("Mailboxes")
+                    .HasForeignKey("HostedDomainId").OnDelete(DeleteBehavior.Cascade).IsRequired();
                 b.Navigation("HostedDomain");
             });
-
             modelBuilder.Entity("SampleMvcApp.Models.CustomerAccount", b => b.Navigation("Domains"));
             modelBuilder.Entity("SampleMvcApp.Models.HostedDomain", b => b.Navigation("Mailboxes"));
 #pragma warning restore 612, 618

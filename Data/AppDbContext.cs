@@ -28,6 +28,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(x => x.Name).IsUnique();
             entity.Property(x => x.Name).HasMaxLength(253).IsRequired();
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.DnsStatus).HasConversion<string>().HasMaxLength(32);
             entity.HasOne(x => x.CustomerAccount).WithMany(x => x.Domains)
                 .HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Cascade);
         });
