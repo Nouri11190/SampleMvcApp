@@ -16,37 +16,49 @@ namespace SampleMvcApp.Tests;
 
 public sealed class AdminHttpAuthorizationTests
 {
-    [Fact]
-    public async Task AdminEndpoint_RejectsUnauthenticatedRequest()
+    [Theory]
+    [InlineData("/admin")]
+    [InlineData("/admin/customers")]
+    [InlineData("/admin/domains")]
+    [InlineData("/admin/mailboxes")]
+    public async Task AdminEndpoints_RejectUnauthenticatedRequests(string path)
     {
         using var factory = new AdminTestApplication("auth0|owner");
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        var response = await client.GetAsync("/admin");
+        var response = await client.GetAsync(path);
 
         Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
-    public async Task AdminEndpoint_RejectsAuthenticatedCustomer()
+    [Theory]
+    [InlineData("/admin")]
+    [InlineData("/admin/customers")]
+    [InlineData("/admin/domains")]
+    [InlineData("/admin/mailboxes")]
+    public async Task AdminEndpoints_RejectAuthenticatedCustomers(string path)
     {
         using var factory = new AdminTestApplication("auth0|owner");
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-Subject", "auth0|customer");
 
-        var response = await client.GetAsync("/admin");
+        var response = await client.GetAsync(path);
 
         Assert.Equal(System.Net.HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    [Fact]
-    public async Task AdminEndpoint_AllowsConfiguredOwner()
+    [Theory]
+    [InlineData("/admin")]
+    [InlineData("/admin/customers")]
+    [InlineData("/admin/domains")]
+    [InlineData("/admin/mailboxes")]
+    public async Task AdminEndpoints_AllowConfiguredOwner(string path)
     {
         using var factory = new AdminTestApplication("auth0|owner");
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-Subject", "auth0|owner");
 
-        var response = await client.GetAsync("/admin");
+        var response = await client.GetAsync(path);
 
         Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
     }
