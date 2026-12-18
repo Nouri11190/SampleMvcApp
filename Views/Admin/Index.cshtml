@@ -1,19 +1,66 @@
 @model SampleMvcApp.Controllers.AdminDashboardViewModel
 @{ ViewData["Title"] = "Owner dashboard"; }
-<p class="eyebrow">OWNER CONTROL PANEL</p><h1>Platform overview</h1>
-<p class="muted">A live summary of records currently stored in the application database.</p>
-<div class="stat-grid">
-<section class="stat-card"><span>Customers</span><strong>@Model.CustomerCount</strong></section>
-<section class="stat-card"><span>Registered domains</span><strong>@Model.DomainCount</strong></section>
-<section class="stat-card"><span>Mailbox records</span><strong>@Model.MailboxCount</strong></section>
-<section class="stat-card"><span>Active domains</span><strong>@Model.ActiveDomainCount</strong></section>
-<section class="stat-card"><span>Active mailboxes</span><strong>@Model.ActiveMailboxCount</strong></section>
-<section class="stat-card"><span>Domains needing attention</span><strong>@Model.DomainsNeedingAttention</strong></section>
-<section class="stat-card"><span>Mailboxes needing attention</span><strong>@Model.MailboxesNeedingAttention</strong></section>
+<div class="portal-heading">
+    <div><p class="eyebrow">OWNER CONTROL PANEL</p><h1>Platform overview</h1><p class="muted">Operational snapshot of customer, domain and mailbox records.</p></div>
+    <a class="button" href="/admin/customers">Manage customers</a>
 </div>
-<section class="portal-links">
-<a class="panel" href="/admin/customers"><h3>Customers</h3><p>Review registered customer accounts.</p></a>
-<a class="panel" href="/admin/domains"><h3>All domains</h3><p>Review domain ownership and recorded status.</p></a>
-<a class="panel" href="/admin/mailboxes"><h3>All mailboxes</h3><p>Review mailbox records and quota data.</p></a>
-</section>
-<p class="notice">These figures count database records. They do not confirm live DNS verification, email delivery, or mail-server health.</p>
+
+<div class="admin-health-grid">
+    <section class="admin-health-card">
+        <span class="muted">Application database</span>
+        <strong class="@(Model.DatabaseConnected ? "status-good" : "status-error")">@(Model.DatabaseConnected ? "Connected" : "Unavailable")</strong>
+        <small>Live connection check</small>
+    </section>
+    <section class="admin-health-card">
+        <span class="muted">DNS verification</span>
+        <strong>@Model.DnsVerifiedCount verified</strong>
+        <small>@Model.DnsNotCheckedCount not checked yet</small>
+    </section>
+    <section class="admin-health-card">
+        <span class="muted">Email infrastructure</span>
+        <strong class="status-pending">Not connected</strong>
+        <small>Mailbox records are not live email accounts</small>
+    </section>
+</div>
+
+<h2>Platform metrics</h2>
+<div class="stat-grid">
+    <section class="stat-card"><span>Customers</span><strong>@Model.CustomerCount</strong><a href="/admin/customers">View customers →</a></section>
+    <section class="stat-card"><span>Registered domains</span><strong>@Model.DomainCount</strong><a href="/admin/domains">View domains →</a></section>
+    <section class="stat-card"><span>Mailbox records</span><strong>@Model.MailboxCount</strong><a href="/admin/mailboxes">View mailboxes →</a></section>
+    <section class="stat-card"><span>Active domains</span><strong>@Model.ActiveDomainCount</strong></section>
+    <section class="stat-card"><span>Active mailbox records</span><strong>@Model.ActiveMailboxCount</strong></section>
+    <section class="stat-card"><span>Domains needing attention</span><strong>@Model.DomainsNeedingAttention</strong></section>
+    <section class="stat-card"><span>Mailboxes needing attention</span><strong>@Model.MailboxesNeedingAttention</strong></section>
+</div>
+
+<div class="admin-section-grid">
+    <section class="panel">
+        <div class="section-heading"><h2>Recent customers</h2><a href="/admin/customers">All customers</a></div>
+        @if (Model.RecentCustomers.Count == 0) { <p class="muted">No customer accounts yet.</p> }
+        else {
+            <div class="table-scroll"><table><thead><tr><th>Customer</th><th>Email</th><th>Joined</th></tr></thead><tbody>
+            @foreach (var customer in Model.RecentCustomers) { <tr><td>@customer.DisplayName</td><td>@customer.Email</td><td>@customer.CreatedAt.ToString("yyyy-MM-dd")</td></tr> }
+            </tbody></table></div>
+        }
+    </section>
+    <section class="panel">
+        <div class="section-heading"><h2>Recent domains</h2><a href="/admin/domains">All domains</a></div>
+        @if (Model.RecentDomains.Count == 0) { <p class="muted">No domains registered yet.</p> }
+        else {
+            <div class="table-scroll"><table><thead><tr><th>Domain</th><th>Lifecycle</th><th>DNS</th></tr></thead><tbody>
+            @foreach (var domain in Model.RecentDomains) { <tr><td><strong>@domain.Name</strong><small class="table-subtext">@domain.CustomerEmail</small></td><td>@domain.Status</td><td>@domain.DnsStatus</td></tr> }
+            </tbody></table></div>
+        }
+    </section>
+    <section class="panel">
+        <div class="section-heading"><h2>Recent mailbox records</h2><a href="/admin/mailboxes">All mailboxes</a></div>
+        @if (Model.RecentMailboxes.Count == 0) { <p class="muted">No mailbox records yet.</p> }
+        else {
+            <div class="table-scroll"><table><thead><tr><th>Address</th><th>Customer</th><th>Status</th></tr></thead><tbody>
+            @foreach (var mailbox in Model.RecentMailboxes) { <tr><td>@mailbox.Address</td><td>@mailbox.CustomerEmail</td><td>@mailbox.Status</td></tr> }
+            </tbody></table></div>
+        }
+    </section>
+</div>
+<p class="notice">Operational checks are intentionally honest: database connectivity is tested live, but DNS checks only test the configured IPv4 target. Email forwarding, SMTP/IMAP, and real mailbox provisioning are not connected.</p>
