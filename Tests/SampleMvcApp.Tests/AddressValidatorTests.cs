@@ -1,3 +1,4 @@
+using Xunit;
 using SampleMvcApp.Services;
 
 namespace SampleMvcApp.Tests;
