@@ -58,7 +58,7 @@ A free inbound-forwarding option to evaluate is Cloudflare Email Routing. It req
 
 Do not mark a domain as email-ready or a mailbox as active until real DNS and message-delivery tests pass.
 
-## Custom domain on Render
+See [the staged email and independent hosting plan](docs/EMAIL_AND_INDEPENDENT_HOSTING_PLAN.md) for the agreed Outlook/Yandex contact setup, future Mailcow prerequisites, and safe migration sequence. This plan does not require purchasing a domain now.\n\n## Custom domain on Render
 
 Add the root domain and `www` hostname to the Render service's Custom Domains settings, then configure DNS using the exact targets shown by Render.
 
