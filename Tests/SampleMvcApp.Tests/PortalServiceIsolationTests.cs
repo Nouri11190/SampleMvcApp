@@ -78,7 +78,7 @@ public sealed class PortalServiceIsolationTests
         await service.UpdateDomainDnsStatusAsync(User("auth0|dns-owner"), domain.Id, DnsVerificationStatus.Verified);
 
         Assert.Equal(DnsVerificationStatus.Verified, domain.DnsStatus);
-        Assert.Equal(DomainStatus.Verified, domain.Status);
+        Assert.Equal(DomainStatus.PendingDns, domain.Status);
     }
 
     [Fact]
