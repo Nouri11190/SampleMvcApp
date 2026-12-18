@@ -51,6 +51,20 @@ public sealed class PortalService(AppDbContext db)
         await db.SaveChangesAsync();
     }
 
+    public async Task UpdateDomainDnsStatusAsync(ClaimsPrincipal principal, Guid domainId, DnsVerificationStatus status)
+    {
+        var account = await GetOrCreateAccountAsync(principal);
+        var domain = await db.HostedDomains.SingleOrDefaultAsync(x =>
+            x.Id == domainId && x.CustomerAccountId == account.Id);
+        if (domain is null) throw new InvalidOperationException("The selected domain was not found in your account.");
+        domain.DnsStatus = status;
+        if (status == DnsVerificationStatus.Verified && domain.Status == DomainStatus.PendingDns)
+            domain.Status = DomainStatus.Verified;
+        else if (status == DnsVerificationStatus.Failed && domain.Status == DomainStatus.Verified)
+            domain.Status = DomainStatus.PendingDns;
+        await db.SaveChangesAsync();
+    }
+
     public async Task AddMailboxAsync(ClaimsPrincipal principal, Guid domainId, string input)
     {
         var account = await GetOrCreateAccountAsync(principal);
