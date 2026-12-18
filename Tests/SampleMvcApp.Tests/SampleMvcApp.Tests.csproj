@@ -15,6 +15,6 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../SampleMvcApp.csproj" />
+    <ProjectReference Include="../../SampleMvcApp.csproj" />
   </ItemGroup>
 </Project>
