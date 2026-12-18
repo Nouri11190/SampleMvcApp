@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Auth0.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SampleMvcApp.Data;
 using SampleMvcApp.Services;
 
@@ -61,5 +62,29 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Json(new { status = "ok", app = "SampleMvcApp" }));
+
+app.MapGet("/ready", async (IServiceProvider services, ILogger<Program> logger) =>
+{
+    await using var scope = services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetService<AppDbContext>();
+    if (db is null)
+        return Results.Json(new { status = "not_ready", database = "not_configured" },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+
+    try
+    {
+        var canConnect = await db.Database.CanConnectAsync();
+        return canConnect
+            ? Results.Json(new { status = "ready", database = "connected" })
+            : Results.Json(new { status = "not_ready", database = "unavailable" },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    catch (Exception ex) when (ex is Npgsql.NpgsqlException or InvalidOperationException or TimeoutException)
+    {
+        logger.LogError(ex, "Database readiness check failed.");
+        return Results.Json(new { status = "not_ready", database = "unavailable" },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
 app.Run();
