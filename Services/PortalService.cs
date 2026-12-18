@@ -24,6 +24,28 @@ public sealed class PortalService(AppDbContext db)
             domains);
     }
 
+    public async Task<CustomerProfileInput> GetProfileAsync(ClaimsPrincipal principal)
+    {
+        var account = await GetOrCreateAccountAsync(principal);
+        return new CustomerProfileInput
+        {
+            DisplayName = account.DisplayName,
+            Email = account.Email,
+            Phone = account.Phone,
+            CompanyName = account.CompanyName
+        };
+    }
+
+    public async Task UpdateProfileAsync(ClaimsPrincipal principal, CustomerProfileInput input)
+    {
+        var account = await GetOrCreateAccountAsync(principal);
+        account.DisplayName = input.DisplayName.Trim();
+        account.Email = input.Email.Trim().ToLowerInvariant();
+        account.Phone = input.Phone.Trim();
+        account.CompanyName = input.CompanyName.Trim();
+        await db.SaveChangesAsync();
+    }
+
     public async Task<List<HostedDomain>> GetDomainsAsync(ClaimsPrincipal principal)
     {
         var account = await GetOrCreateAccountAsync(principal);
@@ -96,8 +118,6 @@ public sealed class PortalService(AppDbContext db)
         }
         catch (DbUpdateException ex) when (IsAuthSubjectUniqueViolation(ex))
         {
-            // Another request may have created this account after our initial lookup.
-            // The unique database index is the concurrency authority; reuse that row.
             db.Entry(account).State = EntityState.Detached;
             var concurrentlyCreated = await db.CustomerAccounts
                 .SingleOrDefaultAsync(x => x.AuthSubject == subject);

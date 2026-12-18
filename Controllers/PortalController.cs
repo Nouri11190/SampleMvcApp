@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SampleMvcApp.Models;
 using SampleMvcApp.Services;
 
 namespace SampleMvcApp.Controllers;
@@ -21,6 +22,40 @@ public sealed class PortalController(
         if (!DatabaseReady()) return DatabaseUnavailable();
         try { return View(await Portal!.GetDashboardAsync(User)); }
         catch (NpgsqlException ex) { logger.LogError(ex, "Customer portal database request failed."); return DatabaseUnavailable(); }
+    }
+
+    [HttpGet("profile")]
+    public async Task<IActionResult> Profile()
+    {
+        if (!DatabaseReady()) return DatabaseUnavailable();
+        try { return View(await Portal!.GetProfileAsync(User)); }
+        catch (NpgsqlException ex) { logger.LogError(ex, "Customer profile database request failed."); return DatabaseUnavailable(); }
+    }
+
+    [HttpPost("profile")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Profile(CustomerProfileInput input)
+    {
+        if (!DatabaseReady()) return DatabaseUnavailable();
+        if (!ModelState.IsValid) return View(input);
+        try
+        {
+            await Portal!.UpdateProfileAsync(User, input);
+            TempData["Notice"] = "Your contact profile has been saved.";
+            return RedirectToAction(nameof(Profile));
+        }
+        catch (NpgsqlException ex)
+        {
+            logger.LogError(ex, "Customer profile update failed.");
+            ModelState.AddModelError(string.Empty, "We could not save your profile. Please try again.");
+            return View(input);
+        }
+        catch (DbUpdateException ex)
+        {
+            logger.LogError(ex, "Customer profile update failed.");
+            ModelState.AddModelError(string.Empty, "We could not save your profile. Please try again.");
+            return View(input);
+        }
     }
 
     [HttpGet("domains")]

@@ -1,0 +1,52 @@
+@model SampleMvcApp.Models.CustomerProfileInput
+@{ ViewData["Title"] = "Edit profile"; }
+<p class="eyebrow">CUSTOMER PORTAL</p>
+<h1>Account profile</h1>
+@if (TempData["Notice"] is string notice) { <p class="notice" role="status">@notice</p> }
+<div asp-validation-summary="ModelOnly" class="error" role="alert"></div>
+<section class="panel">
+    <p class="muted">These are your customer contact details. Changing this email updates your portal contact address; it does not change your Auth0 sign-in email.</p>
+    <form id="profile-form" method="post" action="/portal/profile" class="profile-form">
+        @Html.AntiForgeryToken()
+        <div class="form-field">
+            <label asp-for="DisplayName">Full name</label>
+            <input asp-for="DisplayName" autocomplete="name" maxlength="160" required />
+            <span asp-validation-for="DisplayName" class="field-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Email">Contact email</label>
+            <input asp-for="Email" type="email" autocomplete="email" maxlength="320" required />
+            <span asp-validation-for="Email" class="field-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Phone">Phone</label>
+            <input asp-for="Phone" type="tel" autocomplete="tel" maxlength="32" />
+            <span asp-validation-for="Phone" class="field-error"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="CompanyName">Company</label>
+            <input asp-for="CompanyName" autocomplete="organization" maxlength="160" />
+            <span asp-validation-for="CompanyName" class="field-error"></span>
+        </div>
+        <div class="form-actions">
+            <button type="submit">Save changes</button>
+            <a class="button button-secondary" href="/portal/profile" id="cancel-profile">Cancel</a>
+        </div>
+    </form>
+</section>
+<script>
+(() => {
+    const form = document.getElementById('profile-form');
+    const cancel = document.getElementById('cancel-profile');
+    if (!form) return;
+    const original = new FormData(form);
+    const dirty = () => [...form.elements].some(el =>
+        el.name && original.has(el.name) && String(original.get(el.name)) !== String(el.value));
+    window.addEventListener('beforeunload', event => {
+        if (dirty()) { event.preventDefault(); event.returnValue = ''; }
+    });
+    cancel?.addEventListener('click', event => {
+        if (dirty() && !window.confirm('Discard your unsaved profile changes?')) event.preventDefault();
+    });
+})();
+</script>

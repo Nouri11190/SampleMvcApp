@@ -6,6 +6,8 @@ public sealed class CustomerAccount
     public string AuthSubject { get; set; } = "";
     public string Email { get; set; } = "";
     public string DisplayName { get; set; } = "";
+    public string Phone { get; set; } = "";
+    public string CompanyName { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public ICollection<HostedDomain> Domains { get; set; } = new List<HostedDomain>();
 }

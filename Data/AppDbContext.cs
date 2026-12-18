@@ -18,6 +18,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(x => x.AuthSubject).HasMaxLength(200).IsRequired();
             entity.Property(x => x.Email).HasMaxLength(320);
             entity.Property(x => x.DisplayName).HasMaxLength(160);
+            entity.Property(x => x.Phone).HasMaxLength(32);
+            entity.Property(x => x.CompanyName).HasMaxLength(160);
         });
 
         modelBuilder.Entity<HostedDomain>(entity =>
