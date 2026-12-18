@@ -68,9 +68,14 @@ app.MapGet("/ready", async (IServiceProvider services, ILogger<Program> logger) 
     try
     {
         var canConnect = await db.Database.CanConnectAsync();
-        return canConnect
-            ? Results.Json(new { status = "ready", database = "connected" })
-            : Results.Json(new { status = "not_ready", database = "unavailable" },
+        if (!canConnect)
+            return Results.Json(new { status = "not_ready", database = "unavailable", migrations = "unknown" },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+
+        var pendingMigrations = (await db.Database.GetPendingMigrationsAsync()).Count();
+        return pendingMigrations == 0
+            ? Results.Json(new { status = "ready", database = "connected", migrations = "current", pendingMigrationCount = 0 })
+            : Results.Json(new { status = "not_ready", database = "connected", migrations = "pending", pendingMigrationCount = pendingMigrations },
                 statusCode: StatusCodes.Status503ServiceUnavailable);
     }
     catch (Exception ex) when (ex is Npgsql.NpgsqlException or InvalidOperationException or TimeoutException)
