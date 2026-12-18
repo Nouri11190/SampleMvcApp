@@ -1,9 +1,8 @@
-using System.Security.Claims;
 using Auth0.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using SampleMvcApp.Data;
+using SampleMvcApp.Security;
 using SampleMvcApp.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -39,14 +38,8 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("OwnerOnly", policy => policy
         .RequireAuthenticatedUser()
-        .RequireAssertion(context =>
-        {
-            var ownerSubject = builder.Configuration["ADMIN_AUTH0_SUBJECT"];
-            var subject = context.User.FindFirst("sub")?.Value
-                ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            return !string.IsNullOrWhiteSpace(ownerSubject)
-                && string.Equals(subject, ownerSubject, StringComparison.Ordinal);
-        }));
+        .RequireAssertion(context => OwnerAuthorization.IsOwner(
+            context.User, builder.Configuration["ADMIN_AUTH0_SUBJECT"])));
 });
 
 var app = builder.Build();
