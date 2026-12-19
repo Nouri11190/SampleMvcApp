@@ -42,7 +42,6 @@ public sealed class PortalController(IConfiguration configuration, IServiceProvi
     {
         if (!DatabaseReady()) return DatabaseUnavailable();
         ViewBag.StalwartProvisioningEnabled = stalwart.IsEnabled;
-        ViewBag.StalwartProvisioningEnabled = stalwart.IsEnabled;
         try { return View(await Portal!.GetDomainsAsync(User)); }
         catch (NpgsqlException ex) { logger.LogError(ex, "Domain list database request failed."); return DatabaseUnavailable(); }
     }
@@ -136,6 +135,7 @@ public sealed class PortalController(IConfiguration configuration, IServiceProvi
     public async Task<IActionResult> Mailboxes()
     {
         if (!DatabaseReady()) return DatabaseUnavailable();
+        ViewBag.StalwartProvisioningEnabled = stalwart.IsEnabled;
         try { return View(await Portal!.GetDomainsAsync(User)); }
         catch (NpgsqlException ex) { logger.LogError(ex, "Mailbox list database request failed."); return DatabaseUnavailable(); }
     }
@@ -180,8 +180,7 @@ public sealed class PortalController(IConfiguration configuration, IServiceProvi
     public async Task<IActionResult> DeleteMailbox(Guid mailboxId, CancellationToken cancellationToken)
     {
         if (!DatabaseReady()) return DatabaseUnavailable();
-        try { await Portal!.DeleteMailboxAsync(User, mailboxId, cancellationToken); TempData["Notice"] = "Mailbox record deleted.";
-        TempData["Notice"] = "Mailbox record deleted. If it was provisioned, Stalwart confirmed remote deletion first."; }
+        try { await Portal!.DeleteMailboxAsync(User, mailboxId, cancellationToken); TempData["Notice"] = "Mailbox record deleted. If it was provisioned, Stalwart confirmed remote deletion first."; }
         catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
         catch (Exception ex) when (ex is NpgsqlException or DbUpdateException)
         { logger.LogError(ex, "Mailbox deletion failed."); TempData["Error"] = "The mailbox could not be deleted. Please try again."; }
