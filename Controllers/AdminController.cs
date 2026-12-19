@@ -127,4 +127,5 @@ public sealed record AdminRecentDomain(string Name, string CustomerEmail, string
 public sealed record AdminRecentMailbox(string Address, string CustomerEmail, string Status, DateTimeOffset CreatedAt);
 public sealed record AdminCustomerRow(Guid Id, string DisplayName, string Email, DateTimeOffset CreatedAt, int DomainCount, int MailboxCount);
 public sealed record AdminDomainRow(Guid Id, string Name, string Status, string CustomerEmail, int MailboxCount, DateTimeOffset CreatedAt);
-public sealed record AdminMailboxRow(Guid Id, string Address, string Status, string CustomerEmail, long QuotaBytes, long UsedBytes, DateTimeOffset CreatedAt);\npublic sealed record AdminMailServerViewModel(SampleMvcApp.Services.StalwartHealthResult Health, bool ProvisioningEnabled, bool BaseUrlConfigured);
+public sealed record AdminMailboxRow(Guid Id, string Address, string Status, string CustomerEmail, long QuotaBytes, long UsedBytes, DateTimeOffset CreatedAt);
+public sealed record AdminMailServerViewModel(SampleMvcApp.Services.StalwartHealthResult Health, bool ProvisioningEnabled, bool BaseUrlConfigured);
