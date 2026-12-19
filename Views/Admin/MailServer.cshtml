@@ -1,0 +1,25 @@
+@model SampleMvcApp.Controllers.AdminMailServerViewModel
+@{ ViewData["Title"] = "Email service"; }
+<p class="eyebrow">OWNER CONTROL PANEL</p>
+<h1>Email service</h1>
+<p class="muted">Connection and provisioning controls for the separate Stalwart mail server.</p>
+<div class="admin-health-grid">
+    <section class="admin-health-card"><span class="muted">Readiness</span><strong class="@(Model.Health.Status == "ready" ? "status-good" : "status-pending")">@Model.Health.Status.Replace("_", " ")</strong><small>@Model.Health.Message</small></section>
+    <section class="admin-health-card"><span class="muted">Server URL</span><strong>@(Model.BaseUrlConfigured ? "Configured" : "Not configured")</strong><small>The URL value is intentionally not displayed.</small></section>
+    <section class="admin-health-card"><span class="muted">API token</span><strong>@(Model.Health.ApiTokenConfigured ? "Configured" : "Not configured")</strong><small>Secret values are never displayed.</small></section>
+    <section class="admin-health-card"><span class="muted">Provisioning</span><strong class="@(Model.ProvisioningEnabled ? "status-pending" : "status-good")">@(Model.ProvisioningEnabled ? "Enabled" : "Disabled")</strong><small>Keep disabled until a real server is deployed and tested.</small></section>
+</div>
+<section class="panel">
+    <h2>Current deployment status</h2>
+    <p>SampleMvcApp is prepared to communicate with Stalwart through its HTTPS health and JMAP management APIs. This page does not create mailboxes or send email.</p>
+    <h3>Before enabling real mailbox provisioning</h3>
+    <ol>
+        <li>Deploy Stalwart on a separate Linux server with persistent storage.</li>
+        <li>Use a domain you own and configure MX, SPF, DKIM, DMARC and reverse DNS.</li>
+        <li>Confirm inbound and outbound SMTP connectivity and secure the management API.</li>
+        <li>Set the Stalwart HTTPS URL and API token as private hosting environment variables.</li>
+        <li>Test health and domain/account provisioning before enabling the feature flag.</li>
+    </ol>
+    <p class="notice">No Linux server or owned mail domain is currently configured. Mailbox records in the customer portal are therefore records only, not working inboxes. Outlook and Yandex remain separate contact inboxes.</p>
+</section>
+<p><a href="/admin">Back to owner dashboard</a> · <a href="/admin/mail-server/status">Machine-readable mail status</a></p>
