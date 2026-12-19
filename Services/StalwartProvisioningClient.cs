@@ -17,6 +17,8 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
 
     public async Task<StalwartProvisioningResult> CheckConnectionAsync(CancellationToken cancellationToken = default)
     {
+        if (!IsEnabled)
+            return StalwartProvisioningResult.Failure("Stalwart provisioning is disabled.");
         if (!TryGetConfiguration(out var endpoint, out var token, out var error))
             return StalwartProvisioningResult.Failure(error);
         try
@@ -94,31 +96,14 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
         }, cancellationToken);
     }
 
-    public Task<StalwartProvisioningResult> ResetMailboxPasswordAsync(
-        string accountId, string newPassword, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 12)
-            return Task.FromResult(StalwartProvisioningResult.Failure("Mailbox password must contain at least 12 characters."));
-        return ExecuteAsync("x:Account/set", new
-        {
-            update = new Dictionary<string, object>
-            {
-                [accountId] = new Dictionary<string, object>
-                {
-                    ["credentials/0/secret"] = newPassword
-                }
-            }
-        }, cancellationToken);
-    }
-
     public Task<StalwartProvisioningResult> DeleteMailboxAsync(string accountId, CancellationToken cancellationToken = default) =>
-        ExecuteAsync("x:Account/set", new { destroy = new[] { accountId } }, cancellationToken);
+        ExecuteAsync("x:Account/set", new { destroy = new[] { accountId } }, cancellationToken, expectedDestroyedId: accountId);
 
     private Task<StalwartProvisioningResult> ExecuteCreateAsync(string method, object arguments, CancellationToken cancellationToken) =>
         ExecuteAsync(method, arguments, cancellationToken, expectCreatedId: true);
 
     private async Task<StalwartProvisioningResult> ExecuteAsync(
-        string method, object arguments, CancellationToken cancellationToken, bool expectCreatedId = false)
+        string method, object arguments, CancellationToken cancellationToken, bool expectCreatedId = false, string? expectedDestroyedId = null)
     {
         if (!IsEnabled)
             return StalwartProvisioningResult.Failure("Stalwart provisioning is disabled. Enable it only after a real Stalwart server is deployed.");
@@ -142,6 +127,10 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
                 return StalwartProvisioningResult.Failure("Stalwart rejected the account update.");
             if (methodResult.TryGetProperty("notDestroyed", out var notDestroyed) && notDestroyed.EnumerateObject().Any())
                 return StalwartProvisioningResult.Failure("Stalwart rejected the account deletion.");
+            if (expectedDestroyedId is not null &&
+                (!methodResult.TryGetProperty("destroyed", out var destroyed) || destroyed.ValueKind != JsonValueKind.Array ||
+                 !destroyed.EnumerateArray().Any(x => x.GetString() == expectedDestroyedId)))
+                return StalwartProvisioningResult.Failure("Stalwart did not confirm deletion of the remote account.");
 
             string? remoteId = null;
             if (expectCreatedId)
