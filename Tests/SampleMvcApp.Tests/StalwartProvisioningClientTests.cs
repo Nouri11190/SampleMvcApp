@@ -24,9 +24,13 @@ public sealed class StalwartProvisioningClientTests
     [Fact]
     public async Task CreateDomainUsesJmapAndReturnsConfirmedRemoteId()
     {
-        var handler = new StubHandler(_ => JsonResponse("""
-            {"methodResponses":[["x:Domain/set",{"created":{"new1":{"id":"domain-123"}}},"samplemvcapp"]]}
-            """));
+        var handler = new StubHandler(request =>
+        {
+            var body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return body.Contains("x:Domain/query", StringComparison.Ordinal)
+                ? JsonResponse("""{"methodResponses":[["x:Domain/query",{"ids":[]},"samplemvcapp"]]}""")
+                : JsonResponse("""{"methodResponses":[["x:Domain/set",{"created":{"new1":{"id":"domain-123"}}},"samplemvcapp"]]}""");
+        });
         var client = CreateClient(handler);
 
         var result = await client.CreateDomainAsync("owned.example");
@@ -43,12 +47,16 @@ public sealed class StalwartProvisioningClientTests
     public async Task CreateMailboxSendsPasswordOnlyToStalwartAndReturnsConfirmedId()
     {
         const string password = "A-long-test-password-123!";
-        var handler = new StubHandler(_ => JsonResponse("""
-            {"methodResponses":[["x:Account/set",{"created":{"new1":{"id":"account-456"}}},"samplemvcapp"]]}
-            """));
+        var handler = new StubHandler(request =>
+        {
+            var body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return body.Contains("x:Account/query", StringComparison.Ordinal)
+                ? JsonResponse("""{"methodResponses":[["x:Account/query",{"ids":[]},"samplemvcapp"]]}""")
+                : JsonResponse("""{"methodResponses":[["x:Account/set",{"created":{"new1":{"id":"account-456"}}},"samplemvcapp"]]}""");
+        });
         var client = CreateClient(handler);
 
-        var result = await client.CreateMailboxAsync("domain-123", "info", password, 1_073_741_824);
+        var result = await client.CreateMailboxAsync("domain-123", "info", password, 1_073_741_824, "mailbox-reference-1");
 
         Assert.True(result.Succeeded);
         Assert.Equal("account-456", result.RemoteId);
@@ -60,16 +68,53 @@ public sealed class StalwartProvisioningClientTests
     [Fact]
     public async Task CreateMailboxDoesNotReportSuccessWhenStalwartRejectsIt()
     {
-        var handler = new StubHandler(_ => JsonResponse("""
-            {"methodResponses":[["x:Account/set",{"notCreated":{"new1":{"type":"forbidden","description":"Missing permission."}}},"samplemvcapp"]]}
-            """));
+        var handler = new StubHandler(request =>
+        {
+            var body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return body.Contains("x:Account/query", StringComparison.Ordinal)
+                ? JsonResponse("""{"methodResponses":[["x:Account/query",{"ids":[]},"samplemvcapp"]]}""")
+                : JsonResponse("""{"methodResponses":[["x:Account/set",{"notCreated":{"new1":{"type":"forbidden","description":"Missing permission."}}},"samplemvcapp"]]}""");
+        });
         var client = CreateClient(handler);
 
-        var result = await client.CreateMailboxAsync("domain-123", "info", "A-long-test-password-123!", 1024);
+        var result = await client.CreateMailboxAsync("domain-123", "info", "A-long-test-password-123!", 1024, "mailbox-reference-2");
 
         Assert.False(result.Succeeded);
         Assert.Contains("Missing permission", result.Message);
         Assert.Null(result.RemoteId);
+    }
+
+    [Fact]
+    public async Task RetryReusesOnlyTheAccountMarkedForThisMailbox()
+    {
+        var handler = new StubHandler(request =>
+        {
+            var body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (body.Contains("x:Account/query", StringComparison.Ordinal))
+                return JsonResponse("""{"methodResponses":[["x:Account/query",{"ids":["account-existing"]},"samplemvcapp"]]}""");
+            if (body.Contains("x:Account/get", StringComparison.Ordinal))
+                return JsonResponse("""{"methodResponses":[["x:Account/get",{"list":[{"id":"account-existing","description":"SampleMvcApp mailbox stable-ref"}]},"samplemvcapp"]]}""");
+            throw new InvalidOperationException("An existing mailbox should not be created again.");
+        });
+        var client = CreateClient(handler);
+
+        var result = await client.CreateMailboxAsync("domain-123", "info", "A-long-test-password-123!", 1024, "stable-ref");
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("account-existing", result.RemoteId);
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task RemoteDeletionRequiresStalwartConfirmation()
+    {
+        var handler = new StubHandler(_ => JsonResponse("""{"methodResponses":[["x:Account/set",{"destroyed":["account-123"]},"samplemvcapp"]]}"""));
+        var client = CreateClient(handler);
+
+        var result = await client.DeleteMailboxAsync("account-123");
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(1, handler.RequestCount);
     }
 
     [Fact]

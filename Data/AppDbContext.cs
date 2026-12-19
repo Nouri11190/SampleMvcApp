@@ -30,6 +30,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
             entity.Property(x => x.DnsStatus).HasConversion<string>().HasMaxLength(32);
             entity.Property(x => x.OwnershipChallenge).HasMaxLength(128);
+            entity.Property(x => x.StalwartDomainId).HasMaxLength(128);
+            entity.Property(x => x.ProvisioningError).HasMaxLength(500);
             entity.HasOne(x => x.CustomerAccount).WithMany(x => x.Domains)
                 .HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -40,6 +42,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(x => new { x.HostedDomainId, x.LocalPart }).IsUnique();
             entity.Property(x => x.LocalPart).HasMaxLength(64).IsRequired();
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.StalwartAccountId).HasMaxLength(128);
+            entity.Property(x => x.ProvisioningError).HasMaxLength(500);
             entity.HasOne(x => x.HostedDomain).WithMany(x => x.Mailboxes)
                 .HasForeignKey(x => x.HostedDomainId).OnDelete(DeleteBehavior.Cascade);
         });

@@ -40,6 +40,8 @@ namespace SampleMvcApp.Migrations
                 b.Property<DateTimeOffset?>("ExpiresAt").HasColumnType("timestamp with time zone");
                 b.Property<string>("Name").IsRequired().HasMaxLength(253).HasColumnType("character varying(253)");
                 b.Property<string>("OwnershipChallenge").HasMaxLength(128).HasColumnType("character varying(128)");
+                b.Property<string>("StalwartDomainId").HasMaxLength(128).HasColumnType("character varying(128)");
+                b.Property<string>("ProvisioningError").HasMaxLength(500).HasColumnType("character varying(500)");
                 b.Property<DateTimeOffset?>("OwnershipChallengeExpiresAt").HasColumnType("timestamp with time zone");
                 b.Property<DateTimeOffset?>("OwnershipVerifiedAt").HasColumnType("timestamp with time zone");
                 b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
@@ -52,6 +54,8 @@ namespace SampleMvcApp.Migrations
                 b.Property<Guid>("HostedDomainId").HasColumnType("uuid");
                 b.Property<string>("LocalPart").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
                 b.Property<long>("QuotaBytes").HasColumnType("bigint");
+                b.Property<string>("StalwartAccountId").HasMaxLength(128).HasColumnType("character varying(128)");
+                b.Property<string>("ProvisioningError").HasMaxLength(500).HasColumnType("character varying(500)");
                 b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
                 b.Property<long>("UsedBytes").HasColumnType("bigint");
                 b.HasKey("Id"); b.HasIndex("HostedDomainId", "LocalPart").IsUnique(); b.ToTable("Mailboxes");

@@ -6,7 +6,7 @@ using SampleMvcApp.Models;
 
 namespace SampleMvcApp.Services;
 
-public sealed class PortalService(AppDbContext db)
+public sealed class PortalService(AppDbContext db, StalwartProvisioningClient? stalwart = null)
 {
     public async Task<PortalDashboardViewModel> GetDashboardAsync(ClaimsPrincipal principal)
     {
@@ -41,6 +41,36 @@ public sealed class PortalService(AppDbContext db)
         db.HostedDomains.Add(new HostedDomain { CustomerAccountId = account.Id, Name = domain, Status = DomainStatus.PendingDns, DnsStatus = DnsVerificationStatus.NotChecked });
         await db.SaveChangesAsync();
     }
+    public async Task<StalwartProvisioningResult> ProvisionDomainAsync(ClaimsPrincipal principal, Guid domainId, CancellationToken cancellationToken = default)
+    {
+        if (stalwart?.IsEnabled != true) throw new InvalidOperationException("Stalwart provisioning is disabled until a real mail server is configured.");
+        var domain = await GetOwnedDomainAsync(principal, domainId);
+        if (string.Equals(domain.Name, "example.com", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("example.com is reserved for documentation and cannot be provisioned.");
+        if (!domain.OwnershipVerifiedAt.HasValue)
+            throw new InvalidOperationException("Verify domain ownership with the TXT challenge before provisioning.");
+        if (!string.IsNullOrWhiteSpace(domain.StalwartDomainId))
+            return StalwartProvisioningResult.Success("This domain is already registered on Stalwart.", domain.StalwartDomainId);
+
+        domain.Status = DomainStatus.Provisioning;
+        domain.ProvisioningError = null;
+        await db.SaveChangesAsync();
+
+        var result = await stalwart!.CreateDomainAsync(domain.Name, cancellationToken);
+        if (result.Succeeded && !string.IsNullOrWhiteSpace(result.RemoteId))
+        {
+            domain.StalwartDomainId = result.RemoteId;
+            domain.Status = DomainStatus.Verified;
+            domain.ProvisioningError = null;
+        }
+        else
+        {
+            domain.Status = DomainStatus.Failed;
+            domain.ProvisioningError = SafeError(result.Message);
+        }
+        await db.SaveChangesAsync();
+        return result;
+    }
     public async Task<OwnershipChallengeInstructions> CreateDomainOwnershipChallengeAsync(ClaimsPrincipal principal, Guid domainId)
     {
         var domain = await GetOwnedDomainAsync(principal, domainId);
@@ -66,24 +96,67 @@ public sealed class PortalService(AppDbContext db)
     public async Task UpdateDomainDnsStatusAsync(ClaimsPrincipal principal, Guid domainId, DnsVerificationStatus status)
     {
         var domain = await GetOwnedDomainAsync(principal, domainId);
-        // A-record matching is not proof of domain ownership.
         domain.DnsStatus = status;
         await db.SaveChangesAsync();
     }
-    public async Task AddMailboxAsync(ClaimsPrincipal principal, Guid domainId, string input)
+    public async Task<Mailbox> AddMailboxAsync(ClaimsPrincipal principal, Guid domainId, string input)
     {
         var localPart = AddressValidator.NormalizeMailboxLocalPart(input);
         var domain = await GetOwnedDomainAsync(principal, domainId);
-        if (await db.Mailboxes.AnyAsync(x => x.HostedDomainId == domainId && x.LocalPart == localPart)) throw new InvalidOperationException("That mailbox already exists.");
-        db.Mailboxes.Add(new Mailbox { HostedDomainId = domain.Id, LocalPart = localPart, QuotaBytes = 1_073_741_824, Status = MailboxStatus.PendingProvisioning });
+        if (await db.Mailboxes.AnyAsync(x => x.HostedDomainId == domainId && x.LocalPart == localPart))
+            throw new InvalidOperationException("That mailbox already exists.");
+        var mailbox = new Mailbox { HostedDomainId = domain.Id, LocalPart = localPart, QuotaBytes = 1_073_741_824, Status = MailboxStatus.PendingProvisioning };
+        db.Mailboxes.Add(mailbox);
         await db.SaveChangesAsync();
+        return mailbox;
     }
-    public async Task DeleteMailboxAsync(ClaimsPrincipal principal, Guid mailboxId)
+    public async Task<StalwartProvisioningResult> ProvisionMailboxAsync(ClaimsPrincipal principal, Guid mailboxId, string password, CancellationToken cancellationToken = default)
+    {
+        if (stalwart?.IsEnabled != true) throw new InvalidOperationException("Stalwart provisioning is disabled until a real mail server is configured.");
+        var account = await GetOrCreateAccountAsync(principal);
+        var mailbox = await db.Mailboxes.Include(x => x.HostedDomain)
+            .SingleOrDefaultAsync(x => x.Id == mailboxId && x.HostedDomain!.CustomerAccountId == account.Id)
+            ?? throw new InvalidOperationException("The mailbox was not found in your account.");
+        var domain = mailbox.HostedDomain!;
+        if (!domain.OwnershipVerifiedAt.HasValue || string.IsNullOrWhiteSpace(domain.StalwartDomainId))
+            throw new InvalidOperationException("Verify ownership and provision the domain before creating its mailbox.");
+        if (!string.IsNullOrWhiteSpace(mailbox.StalwartAccountId))
+            return StalwartProvisioningResult.Success("This mailbox is already provisioned.", mailbox.StalwartAccountId);
+
+        mailbox.Status = MailboxStatus.PendingProvisioning;
+        mailbox.ProvisioningError = null;
+        await db.SaveChangesAsync();
+
+        var result = await stalwart!.CreateMailboxAsync(domain.StalwartDomainId, mailbox.LocalPart, password, mailbox.QuotaBytes, mailbox.Id.ToString("N"), cancellationToken);
+        if (result.Succeeded && !string.IsNullOrWhiteSpace(result.RemoteId))
+        {
+            mailbox.StalwartAccountId = result.RemoteId;
+            mailbox.Status = MailboxStatus.Active;
+            mailbox.ProvisioningError = null;
+        }
+        else
+        {
+            mailbox.Status = MailboxStatus.Failed;
+            mailbox.ProvisioningError = SafeError(result.Message);
+        }
+        await db.SaveChangesAsync();
+        return result;
+    }
+    public async Task DeleteMailboxAsync(ClaimsPrincipal principal, Guid mailboxId, CancellationToken cancellationToken = default)
     {
         var account = await GetOrCreateAccountAsync(principal);
         var mailbox = await db.Mailboxes.SingleOrDefaultAsync(x => x.Id == mailboxId && x.HostedDomain!.CustomerAccountId == account.Id);
         if (mailbox is null) throw new InvalidOperationException("The mailbox was not found in your account.");
-        db.Mailboxes.Remove(mailbox); await db.SaveChangesAsync();
+        if (!string.IsNullOrWhiteSpace(mailbox.StalwartAccountId))
+        {
+            if (stalwart?.IsEnabled != true)
+                throw new InvalidOperationException("Stalwart provisioning is disabled. The local record was kept to avoid leaving an orphaned remote mailbox.");
+            var result = await stalwart.DeleteMailboxAsync(mailbox.StalwartAccountId, cancellationToken);
+            if (!result.Succeeded)
+                throw new InvalidOperationException("The remote mailbox was not deleted, so the application record was kept. " + SafeError(result.Message));
+        }
+        db.Mailboxes.Remove(mailbox);
+        await db.SaveChangesAsync();
     }
     private async Task<HostedDomain> GetOwnedDomainAsync(ClaimsPrincipal principal, Guid domainId)
     {
@@ -109,6 +182,7 @@ public sealed class PortalService(AppDbContext db)
             throw;
         }
     }
+    private static string SafeError(string message) => message.Length <= 500 ? message : message[..500];
     private static bool IsAuthSubjectUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_CustomerAccounts_AuthSubject" };
 }
