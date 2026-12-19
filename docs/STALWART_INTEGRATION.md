@@ -6,7 +6,11 @@ SampleMvcApp keeps customer, domain and mailbox metadata in PostgreSQL. Stalwart
 
 - The application has a protected owner-only health check at `/admin/mail-server/status`.
 - It checks Stalwart's anonymous `/healthz/ready` endpoint and reports whether the management API token setting is present.
-- It does **not** create domains or accounts yet, and it never treats a database mailbox record as a live inbox.
+- The feature-gated JMAP client now supports management API connection checks, domain creation, mailbox account creation, password reset and remote account deletion.
+- Provisioning is disabled unless `STALWART_PROVISIONING_ENABLED=true`; the default is false.
+- The client requires HTTPS, uses a Bearer API key, has a bounded request timeout, and returns success only when Stalwart returns a confirmed created identifier.
+- The client does not persist mailbox passwords. A future portal workflow must accept a password over HTTPS and pass it directly to Stalwart; it must never store or log it.
+- The portal is not yet wired to invoke these operations or persist remote Stalwart identifiers. Existing mailbox rows remain metadata-only until that orchestration and database mapping are added.
 - The management integration must use Stalwart's current JMAP management API at `/jmap/`. Do not use old REST provisioning examples from pre-0.16 releases.
 
 ## Render environment settings
@@ -15,8 +19,9 @@ Add these only after a Stalwart server has actually been deployed:
 
 - `STALWART_BASE_URL`: HTTPS base URL, for example `https://mail.your-hostname.example`.
 - `STALWART_API_TOKEN`: a dedicated Stalwart API key/token with only the permissions needed for domain and account provisioning.
+- `STALWART_PROVISIONING_ENABLED`: keep `false` until the server is deployed, secured and verified. Only then set `true`.
 
-Keep the token in Render Environment settings. Never commit it, put it in a URL, or send it in chat. The current health check does not send or validate the token; it only reports whether the setting exists. A later JMAP connection check must validate it without exposing it.
+Keep the token in Render Environment settings. Never commit it, put it in a URL, or send it in chat. The health check does not send or validate the token; it only reports whether the setting exists. The JMAP client has a separate authenticated connection check and never returns or logs the token.
 
 ## Hosting prerequisites
 
@@ -32,9 +37,9 @@ Render's current free web service is not the mail-server host. Do not deploy Sta
 2. Create a dedicated, least-privilege API key in Stalwart.
 3. Configure the two Render settings above and confirm the owner-only health check.
 4. Add domain-ownership verification (a DNS TXT challenge). The existing Render A-record check is not proof of mail-domain ownership.
-5. Provision the verified domain through Stalwart's JMAP `Domain/set` method.
+5. Provision the verified domain through Stalwart's JMAP `x:Domain/set` method.
 6. Publish and independently verify the required MX, SPF, DKIM and DMARC records.
-7. Only then create user accounts through JMAP `Account/set`, store the remote account ID, and mark the local mailbox active after Stalwart confirms creation.
-8. Test inbound and outbound delivery before calling the mailbox live.
+7. Create user accounts through JMAP `x:Account/set` with a customer-supplied password sent only over HTTPS; store the remote account ID in the application and mark the local mailbox active only after Stalwart confirms creation.
+8. Test inbound and outbound delivery before calling the mailbox live. Password reset and remote deletion must also be confirmed by Stalwart before local status changes.
 
 No domain purchase or DNS change is required for the current application-health-check stage. The reserved `example.com` test record must not be treated as a domain the customer owns.
