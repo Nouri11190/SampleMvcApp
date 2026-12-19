@@ -23,6 +23,8 @@ public sealed class HostedDomain
     public string? OwnershipChallenge { get; set; }
     public DateTimeOffset? OwnershipChallengeExpiresAt { get; set; }
     public DateTimeOffset? OwnershipVerifiedAt { get; set; }
+    public string? StalwartDomainId { get; set; }
+    public string? ProvisioningError { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public ICollection<Mailbox> Mailboxes { get; set; } = new List<Mailbox>();
@@ -37,6 +39,8 @@ public sealed class Mailbox
     public long QuotaBytes { get; set; } = 1_073_741_824;
     public long UsedBytes { get; set; }
     public MailboxStatus Status { get; set; } = MailboxStatus.PendingProvisioning;
+    public string? StalwartAccountId { get; set; }
+    public string? ProvisioningError { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
