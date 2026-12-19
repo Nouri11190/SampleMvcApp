@@ -70,7 +70,7 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
         }, cancellationToken);
     }
 
-    public Task<StalwartProvisioningResult> CreateMailboxAsync(
+    public async Task<StalwartProvisioningResult> CreateMailboxAsync(
         string domainId, string localPart, string password, long quotaBytes, string externalId,
         CancellationToken cancellationToken = default)
     {
