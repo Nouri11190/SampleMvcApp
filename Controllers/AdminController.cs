@@ -9,7 +9,7 @@ namespace SampleMvcApp.Controllers;
 
 [Authorize(Policy = "OwnerOnly")]
 [Route("admin")]
-public sealed class AdminController(ILogger<AdminController> logger) : Controller
+public sealed class AdminController(ILogger<AdminController> logger, IConfiguration configuration) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -95,6 +95,20 @@ public sealed class AdminController(ILogger<AdminController> logger) : Controlle
         catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or TimeoutException) { logger.LogError(ex, "Owner mailbox query failed."); return DatabaseUnavailable(); }
     }
 
+    [HttpGet("mail-server")]
+    public async Task<IActionResult> MailServer(CancellationToken cancellationToken)
+    {
+        var healthService = HttpContext.RequestServices.GetService<SampleMvcApp.Services.StalwartHealthService>();
+        var health = healthService is null
+            ? new SampleMvcApp.Services.StalwartHealthResult("not_configured", false, false, null, "Stalwart health service is unavailable.")
+            : await healthService.CheckAsync(cancellationToken);
+        var model = new AdminMailServerViewModel(
+            health,
+            configuration.GetValue<bool>("STALWART_PROVISIONING_ENABLED"),
+            !string.IsNullOrWhiteSpace(configuration["STALWART_BASE_URL"]));
+        return View(model);
+    }
+
     private IActionResult DatabaseUnavailable()
     {
         Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
@@ -114,3 +128,4 @@ public sealed record AdminRecentMailbox(string Address, string CustomerEmail, st
 public sealed record AdminCustomerRow(Guid Id, string DisplayName, string Email, DateTimeOffset CreatedAt, int DomainCount, int MailboxCount);
 public sealed record AdminDomainRow(Guid Id, string Name, string Status, string CustomerEmail, int MailboxCount, DateTimeOffset CreatedAt);
 public sealed record AdminMailboxRow(Guid Id, string Address, string Status, string CustomerEmail, long QuotaBytes, long UsedBytes, DateTimeOffset CreatedAt);
+public sealed record AdminMailServerViewModel(SampleMvcApp.Services.StalwartHealthResult Health, bool ProvisioningEnabled, bool BaseUrlConfigured);
