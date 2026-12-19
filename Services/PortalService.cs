@@ -125,7 +125,7 @@ public sealed class PortalService(AppDbContext db, StalwartProvisioningClient st
         mailbox.ProvisioningError = null;
         await db.SaveChangesAsync();
 
-        var result = await stalwart.CreateMailboxAsync(domain.StalwartDomainId, mailbox.LocalPart, password, mailbox.QuotaBytes, cancellationToken);
+        var result = await stalwart.CreateMailboxAsync(domain.StalwartDomainId, mailbox.LocalPart, password, mailbox.QuotaBytes, mailbox.Id.ToString("N"), cancellationToken);
         if (result.Succeeded && !string.IsNullOrWhiteSpace(result.RemoteId))
         {
             mailbox.StalwartAccountId = result.RemoteId;
