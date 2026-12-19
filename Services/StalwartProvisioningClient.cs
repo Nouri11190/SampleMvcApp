@@ -140,7 +140,7 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
                 return StalwartProvisioningResult.Failure(ReadJmapError(createError));
             if (methodResult.TryGetProperty("notUpdated", out var notUpdated) && notUpdated.EnumerateObject().Any())
                 return StalwartProvisioningResult.Failure("Stalwart rejected the account update.");
-            if (methodResult.TryGetProperty("notDestroyed", out var notDestroyed) && notDestroyed.EnumerateArray().Any())
+            if (methodResult.TryGetProperty("notDestroyed", out var notDestroyed) && notDestroyed.EnumerateObject().Any())
                 return StalwartProvisioningResult.Failure("Stalwart rejected the account deletion.");
 
             string? remoteId = null;
