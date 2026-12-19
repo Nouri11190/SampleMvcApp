@@ -6,7 +6,7 @@ using SampleMvcApp.Models;
 
 namespace SampleMvcApp.Services;
 
-public sealed class PortalService(AppDbContext db, StalwartProvisioningClient stalwart)
+public sealed class PortalService(AppDbContext db, StalwartProvisioningClient? stalwart = null)
 {
     public async Task<PortalDashboardViewModel> GetDashboardAsync(ClaimsPrincipal principal)
     {
@@ -43,7 +43,7 @@ public sealed class PortalService(AppDbContext db, StalwartProvisioningClient st
     }
     public async Task<StalwartProvisioningResult> ProvisionDomainAsync(ClaimsPrincipal principal, Guid domainId, CancellationToken cancellationToken = default)
     {
-        if (!stalwart.IsEnabled) throw new InvalidOperationException("Stalwart provisioning is disabled until a real mail server is configured.");
+        if (stalwart?.IsEnabled != true) throw new InvalidOperationException("Stalwart provisioning is disabled until a real mail server is configured.");
         var domain = await GetOwnedDomainAsync(principal, domainId);
         if (string.Equals(domain.Name, "example.com", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("example.com is reserved for documentation and cannot be provisioned.");
@@ -56,7 +56,7 @@ public sealed class PortalService(AppDbContext db, StalwartProvisioningClient st
         domain.ProvisioningError = null;
         await db.SaveChangesAsync();
 
-        var result = await stalwart.CreateDomainAsync(domain.Name, cancellationToken);
+        var result = await stalwart!.CreateDomainAsync(domain.Name, cancellationToken);
         if (result.Succeeded && !string.IsNullOrWhiteSpace(result.RemoteId))
         {
             domain.StalwartDomainId = result.RemoteId;
@@ -127,7 +127,7 @@ public sealed class PortalService(AppDbContext db, StalwartProvisioningClient st
         mailbox.ProvisioningError = null;
         await db.SaveChangesAsync();
 
-        var result = await stalwart.CreateMailboxAsync(domain.StalwartDomainId, mailbox.LocalPart, password, mailbox.QuotaBytes, mailbox.Id.ToString("N"), cancellationToken);
+        var result = await stalwart!.CreateMailboxAsync(domain.StalwartDomainId, mailbox.LocalPart, password, mailbox.QuotaBytes, mailbox.Id.ToString("N"), cancellationToken);
         if (result.Succeeded && !string.IsNullOrWhiteSpace(result.RemoteId))
         {
             mailbox.StalwartAccountId = result.RemoteId;
@@ -149,6 +149,8 @@ public sealed class PortalService(AppDbContext db, StalwartProvisioningClient st
         if (mailbox is null) throw new InvalidOperationException("The mailbox was not found in your account.");
         if (!string.IsNullOrWhiteSpace(mailbox.StalwartAccountId))
         {
+            if (stalwart?.IsEnabled != true)
+                throw new InvalidOperationException("Stalwart provisioning is disabled. The local record was kept to avoid leaving an orphaned remote mailbox.");
             var result = await stalwart.DeleteMailboxAsync(mailbox.StalwartAccountId, cancellationToken);
             if (!result.Succeeded)
                 throw new InvalidOperationException("The remote mailbox was not deleted, so the application record was kept. " + SafeError(result.Message));
