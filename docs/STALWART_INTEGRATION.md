@@ -10,7 +10,10 @@ SampleMvcApp keeps customer, domain and mailbox metadata in PostgreSQL. Stalwart
 - Provisioning is disabled unless `STALWART_PROVISIONING_ENABLED=true`; the default is false.
 - The client requires HTTPS, uses a Bearer API key, has a bounded request timeout, and returns success only when Stalwart returns a confirmed created identifier.
 - The client does not persist mailbox passwords. A future portal workflow must accept a password over HTTPS and pass it directly to Stalwart; it must never store or log it.
-- The portal is not yet wired to invoke these operations or persist remote Stalwart identifiers. Existing mailbox rows remain metadata-only until that orchestration and database mapping are added.
+- The customer portal now supports explicit domain provisioning after TXT ownership verification, and mailbox provisioning after the domain has a confirmed Stalwart ID.
+- Remote domain/account IDs and safe provisioning errors are stored in PostgreSQL. A mailbox becomes Active only after Stalwart returns a confirmed account ID.
+- Creation retries query Stalwart first. Mailbox retry matching uses a `description` marker (not the Enterprise-only `externalId` field), preventing this app from creating duplicate accounts after an uncertain network response.
+- Deletion of a provisioned mailbox calls Stalwart first and removes the local row only after Stalwart confirms the remote account was destroyed. Password reset remains unavailable until the credential-update flow is verified against the supported Stalwart version.
 - The management integration must use Stalwart's current JMAP management API at `/jmap/`. Do not use old REST provisioning examples from pre-0.16 releases.
 
 ## Render environment settings
@@ -21,7 +24,7 @@ Add these only after a Stalwart server has actually been deployed:
 - `STALWART_API_TOKEN`: a dedicated Stalwart API key/token with only the permissions needed for domain and account provisioning.
 - `STALWART_PROVISIONING_ENABLED`: keep `false` until the server is deployed, secured and verified. Only then set `true`.
 
-Keep the token in Render Environment settings. Never commit it, put it in a URL, or send it in chat. The health check does not send or validate the token; it only reports whether the setting exists. The JMAP client has a separate authenticated connection check and never returns or logs the token.
+Keep the token in Render Environment settings. Never commit it, put it in a URL, or send it in chat. The health check does not send or validate the token; it only reports whether the setting exists. The JMAP client has a separate authenticated connection check and never returns or logs the token. The check is also disabled while the provisioning feature flag is false.
 
 ## Hosting prerequisites
 
