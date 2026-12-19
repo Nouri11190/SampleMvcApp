@@ -70,22 +70,25 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
         if (quotaBytes < 1)
             return Task.FromResult(StalwartProvisioningResult.Failure("Mailbox quota must be greater than zero."));
 
-        return ExecuteCreateAsync("x:Account/set", new
+        return ExecuteCreateAsync("x:Account/set", new Dictionary<string, object>
         {
-            create = new
+            ["create"] = new Dictionary<string, object>
             {
-                new1 = new
+                ["new1"] = new Dictionary<string, object>
                 {
-                    @type = "User",
-                    name = localPart,
-                    domainId,
-                    credentials = new Dictionary<string, object> { ["0"] = new { @type = "Password", secret = password } },
-                    aliases = new { },
-                    memberGroupIds = new { },
-                    roles = new { @type = "User" },
-                    permissions = new { @type = "Inherit" },
-                    quotas = new { maxDiskQuota = quotaBytes },
-                    encryptionAtRest = new { @type = "Disabled" }
+                    ["@type"] = "User",
+                    ["name"] = localPart,
+                    ["domainId"] = domainId,
+                    ["credentials"] = new Dictionary<string, object>
+                    {
+                        ["0"] = new Dictionary<string, object> { ["@type"] = "Password", ["secret"] = password }
+                    },
+                    ["aliases"] = new Dictionary<string, object>(),
+                    ["memberGroupIds"] = new Dictionary<string, object>(),
+                    ["roles"] = new Dictionary<string, object> { ["@type"] = "User" },
+                    ["permissions"] = new Dictionary<string, object> { ["@type"] = "Inherit" },
+                    ["quotas"] = new Dictionary<string, object> { ["maxDiskQuota"] = quotaBytes },
+                    ["encryptionAtRest"] = new Dictionary<string, object> { ["@type"] = "Disabled" }
                 }
             }
         }, cancellationToken);
