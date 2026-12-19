@@ -1,5 +1,25 @@
 @model IReadOnlyList<ClaimViewModel>
 @{ ViewData["Title"] = "Claims"; }
-<p class="eyebrow">ACCOUNT SECURITY</p><h1>Sign-in information</h1><p class="muted">These are selected identity details returned by your sign-in provider. They are read-only and do not include authentication tokens or secrets.</p>@if (Model.Count == 0) { <section class="panel"><p>No selected identity claims were returned by the sign-in provider.</p></section> } else { <section class="panel"><table><thead><tr><th>Claim</th><th>Value</th></tr></thead><tbody>
-@foreach (var claim in Model) { <tr><td>@claim.Type</td><td>@claim.Value</td></tr> }
-</tbody></table>
+<p class="eyebrow">ACCOUNT SECURITY</p>
+<h1>Sign-in information</h1>
+<p class="muted">These are selected identity details returned by your sign-in provider. They are read-only and do not include authentication tokens or secrets.</p>
+@if (Model.Count == 0)
+{
+    <section class="panel"><p>No selected identity claims were returned by the sign-in provider.</p></section>
+}
+else
+{
+    <section class="panel">
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th>Claim</th><th>Value</th></tr></thead>
+                <tbody>
+                @foreach (var claim in Model)
+                {
+                    <tr><td>@claim.Type</td><td>@claim.Value</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
