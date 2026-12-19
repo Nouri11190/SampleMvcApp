@@ -1,0 +1,19 @@
+@model SampleMvcApp.Controllers.PublicStatusViewModel
+@{ ViewData["Title"] = "System health"; }
+<p class="eyebrow">SYSTEM STATUS</p>
+<h1>Service health</h1>
+<p class="muted">A plain-language view of the application, database and optional mail-server connection.</p>
+<div class="admin-health-grid">
+    <section class="admin-health-card"><span class="muted">Web application</span><strong class="status-good">Available</strong><small>The application served this status page.</small></section>
+    <section class="admin-health-card"><span class="muted">Database</span><strong class="@(Model.DatabaseConnected ? "status-good" : "status-error")">@(Model.DatabaseConnected ? "Connected" : "Unavailable / not configured")</strong><small>@(Model.PendingMigrationCount.HasValue ? Model.PendingMigrationCount.Value == 0 ? "All database migrations are current." : $"{Model.PendingMigrationCount.Value} migration(s) pending." : "Database migration state could not be checked.")</small></section>
+    <section class="admin-health-card"><span class="muted">Mail server</span><strong class="@(Model.MailServerStatus == "ready" ? "status-good" : "status-pending")">@Model.MailServerStatus.Replace("_", " ")</strong><small>@Model.MailServerMessage</small></section>
+</div>
+<section class="panel">
+    <h2>What these checks mean</h2>
+    <ul>
+        <li>Application availability confirms that this web page can be served.</li>
+        <li>Database connectivity confirms that the application can reach its PostgreSQL database.</li>
+        <li>Mail-server readiness checks the configured Stalwart readiness endpoint only. It does not prove that SMTP delivery, DNS mail records or mailbox access work.</li>
+    </ul>
+    <p class="muted">For the machine-readable readiness response, use <a href="/ready">/ready</a>. For basic process health, use <a href="/health">/health</a>.</p>
+</section>
