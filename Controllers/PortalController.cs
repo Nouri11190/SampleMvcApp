@@ -17,7 +17,14 @@ public sealed class PortalController(IConfiguration configuration, IServiceProvi
     public async Task<IActionResult> Index()
     {
         if (!DatabaseReady()) return DatabaseUnavailable();
-        try { return View(await Portal!.GetDashboardAsync(User)); }
+        try
+        {
+            var mailServer = HttpContext.RequestServices.GetService<StalwartHealthService>();
+            ViewBag.MailServer = mailServer is null
+                ? new StalwartHealthResult("not_configured", false, false, null, "Mail service health is not available.")
+                : await mailServer.CheckAsync(HttpContext.RequestAborted);
+            return View(await Portal!.GetDashboardAsync(User));
+        }
         catch (NpgsqlException ex) { logger.LogError(ex, "Customer portal database request failed."); return DatabaseUnavailable(); }
     }
     [HttpGet("profile")]
