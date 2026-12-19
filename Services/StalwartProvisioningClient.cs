@@ -46,17 +46,17 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
     }
 
     public Task<StalwartProvisioningResult> CreateDomainAsync(string domain, CancellationToken cancellationToken = default) =>
-        ExecuteCreateAsync("x:Domain/set", new
+        ExecuteCreateAsync("x:Domain/set", new Dictionary<string, object>
         {
-            create = new
+            ["create"] = new Dictionary<string, object>
             {
-                new1 = new
+                ["new1"] = new Dictionary<string, object>
                 {
-                    name = domain,
-                    aliases = new { },
-                    certificateManagement = new { @type = "Manual" },
-                    dnsManagement = new { @type = "Manual" },
-                    subAddressing = new { @type = "Enabled" }
+                    ["name"] = domain,
+                    ["aliases"] = new Dictionary<string, object>(),
+                    ["certificateManagement"] = new Dictionary<string, object> { ["@type"] = "Manual" },
+                    ["dnsManagement"] = new Dictionary<string, object> { ["@type"] = "Manual" },
+                    ["subAddressing"] = new Dictionary<string, object> { ["@type"] = "Enabled" }
                 }
             }
         }, cancellationToken);
@@ -170,13 +170,11 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
 
     private HttpRequestMessage CreateRequest(Uri endpoint, string token, string method, object arguments)
     {
-        var body = JsonSerializer.Serialize(new
+        var body = JsonSerializer.Serialize(new Dictionary<string, object>
         {
-            usingCapabilities = new[] { CoreCapability, StalwartCapability },
-            methodCalls = new object[] { new object[] { method, arguments, "samplemvcapp" } }
+            ["using"] = new[] { CoreCapability, StalwartCapability },
+            ["methodCalls"] = new object[] { new object[] { method, arguments, "samplemvcapp" } }
         });
-        // JMAP's wire property is named "using", not "usingCapabilities".
-        body = body.Replace("\"usingCapabilities\"", "\"using\"", StringComparison.Ordinal);
         var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = new StringContent(body, Encoding.UTF8, "application/json");
