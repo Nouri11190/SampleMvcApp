@@ -15,7 +15,10 @@
 @if (!string.IsNullOrWhiteSpace(Configuration["ADMIN_AUTH0_SUBJECT"]) &&
     string.Equals(User.FindFirst("sub")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
         Configuration["ADMIN_AUTH0_SUBJECT"], StringComparison.Ordinal)) {
-<a href="/admin">Owner admin</a>
+<a href="/admin">Owner dashboard</a>
+<a href="/admin/customers">Customers</a>
+<a href="/admin/domains">All domains</a>
+<a href="/admin/mailboxes">All mailboxes</a>
 }
 <a href="/portal/profile">Customer profile</a>
 <a href="/account/profile">Sign-in profile</a>
