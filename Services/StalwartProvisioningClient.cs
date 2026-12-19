@@ -75,11 +75,11 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(password) || password.Length < 12)
-            return Task.FromResult(StalwartProvisioningResult.Failure("Mailbox password must contain at least 12 characters."));
+            return StalwartProvisioningResult.Failure("Mailbox password must contain at least 12 characters.");
         if (quotaBytes < 1)
-            return Task.FromResult(StalwartProvisioningResult.Failure("Mailbox quota must be greater than zero."));
+            return StalwartProvisioningResult.Failure("Mailbox quota must be greater than zero.");
         if (string.IsNullOrWhiteSpace(provisioningReference))
-            return Task.FromResult(StalwartProvisioningResult.Failure("A stable mailbox reference is required for safe provisioning."));
+            return StalwartProvisioningResult.Failure("A stable mailbox reference is required for safe provisioning.");
 
         return await CreateMailboxIdempotentlyAsync(domainId, localPart, password, quotaBytes, provisioningReference, cancellationToken);
     }
