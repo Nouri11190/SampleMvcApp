@@ -17,10 +17,12 @@
         Configuration["ADMIN_AUTH0_SUBJECT"], StringComparison.Ordinal)) {
 <a href="/admin">Owner admin</a>
 }
-<a href="/portal/profile">Profile</a>
+<a href="/portal/profile">Customer profile</a>
+<a href="/account/profile">Sign-in profile</a>
+<a href="/account/claims">Claims</a>
 <a href="/directory">Directory</a>
 <form method="post" action="/account/logout">@Html.AntiForgeryToken()<button type="submit">Log out</button></form>
-} else { <a href="/account/login">Log in</a> }
+} else { <a href="/directory">Directory</a><a href="/account/login">Log in</a> }
 </nav></header>
 <main>@RenderBody()</main>
 <footer>SampleMvcApp · Customer email hosting portal</footer>

@@ -1,6 +1,27 @@
 @{ ViewData["Title"] = "Home"; }
-<section class="hero"><p class="eyebrow">ASP.NET CORE MVC</p><h1>Sample MVC application</h1>
-<p>Authentication-ready application with Auth0 integration.</p>
-@if (User.Identity?.IsAuthenticated ?? false) { <a class="button" href="/account/profile">View profile</a> }
-else { <a class="button" href="/account/login">Sign in</a> }
-<p class="muted">Service health: <a href="/health">/health</a></p></section>
+<section class="hero">
+    <p class="eyebrow">SAMPLEMVCAPP · CUSTOMER SERVICES</p>
+    @if (User.Identity?.IsAuthenticated ?? false) {
+        <h1>Welcome to SampleMvcApp</h1>
+        <p>Your account is signed in. Open the customer portal to manage your contact profile, registered domains and mailbox records.</p>
+        <div class="form-actions">
+            <a class="button" href="/portal">Open customer dashboard</a>
+            <a class="button button-secondary" href="/directory">Browse directory</a>
+        </div>
+        <p class="muted">Need to check your sign-in information? Use <a href="/account/profile">Sign-in profile</a> or <a href="/account/claims">account claims</a>.</p>
+    } else {
+        <h1>Manage your domain and email services</h1>
+        <p>Sign in to access your customer portal, manage your profile and prepare domain and mailbox records.</p>
+        <div class="form-actions">
+            <a class="button" href="/account/login">Sign in</a>
+            <a class="button button-secondary" href="/directory">Browse directory</a>
+        </div>
+    }
+</section>
+<section class="portal-links">
+    <a class="panel" href="/portal"><h3>Customer portal</h3><p>View your account, domains and mailbox records.</p></a>
+    <a class="panel" href="/portal/domains"><h3>Domain management</h3><p>Register domains you own and track DNS and ownership verification.</p></a>
+    <a class="panel" href="/portal/mailboxes"><h3>Mailbox management</h3><p>Manage mailbox records and their provisioning status.</p></a>
+    <a class="panel" href="/directory"><h3>Domain directory</h3><p>Browse the available directory information.</p></a>
+</section>
+<p class="muted">Application health: <a href="/health">service health</a>. Database readiness is reported separately at <a href="/ready">readiness status</a>.</p>
