@@ -18,8 +18,9 @@
     </section>
     <section class="admin-health-card">
         <span class="muted">Email infrastructure</span>
-        <strong class="status-pending">Not connected</strong>
-        <small>Mailbox records are not live email accounts</small>
+        <strong class="@(Model.MailServer.Status == "ready" ? "status-good" : "status-pending")">@Model.MailServer.Status.Replace("_", " ")</strong>
+        <small>@Model.MailServer.Message</small>
+        <small>API token: @(Model.MailServer.ApiTokenConfigured ? "configured" : "not configured")</small>
     </section>
 </div>
 
@@ -63,4 +64,4 @@
         }
     </section>
 </div>
-<p class="notice">Operational checks are intentionally honest: database connectivity is tested live, but DNS checks only test the configured IPv4 target. Email forwarding, SMTP/IMAP, and real mailbox provisioning are not connected.</p>
+<p class="notice">Operational checks are intentionally honest: database connectivity and the configured Stalwart readiness endpoint are checked live. A ready endpoint alone does not prove inbound/outbound SMTP, DNS mail records, or mailbox delivery. Mailbox records become active only after confirmed provisioning.</p>
