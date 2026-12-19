@@ -20,6 +20,9 @@ public sealed class HostedDomain
     public string Name { get; set; } = "";
     public DomainStatus Status { get; set; } = DomainStatus.PendingDns;
     public DnsVerificationStatus DnsStatus { get; set; } = DnsVerificationStatus.NotChecked;
+    public string? OwnershipChallenge { get; set; }
+    public DateTimeOffset? OwnershipChallengeExpiresAt { get; set; }
+    public DateTimeOffset? OwnershipVerifiedAt { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public ICollection<Mailbox> Mailboxes { get; set; } = new List<Mailbox>();

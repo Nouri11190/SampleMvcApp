@@ -3,32 +3,28 @@
 <p class="eyebrow">CUSTOMER PORTAL</p><h1>Domain management</h1>
 @if (TempData["Notice"] is string notice) { <p class="notice" role="status">@notice</p> }
 @if (TempData["Error"] is string error) { <p class="error" role="alert">@error</p> }
-<section class="panel"><h2>Add a domain</h2><p class="muted">Enter a domain you own or are authorised to manage. You can check whether the domain's IPv4 A record points to this Render service. This checks the configured IPv4 target only; it does not prove ownership, verify www/CNAME records, or test email.</p>
-<form method="post" action="/portal/domains" class="inline-form">@Html.AntiForgeryToken()<label for="domain">Domain name</label><input id="domain" name="domain" type="text" placeholder="example.com" required maxlength="253" autocomplete="url" /><span class="field-error" role="alert">@TempData["DomainError"]</span><button type="submit">Add domain</button></form></section>
+@if (TempData["OwnershipRecordName"] is string recordName && TempData["OwnershipRecordValue"] is string recordValue) {
+<section class="panel"><h2>Domain ownership TXT record</h2>
+<p>Add this TXT record in your domain's DNS control panel. It expires at @TempData["OwnershipExpiresAt"] UTC.</p>
+<p><strong>Type:</strong> TXT</p><p><strong>Host / name:</strong> <code>@recordName</code></p><p><strong>Value:</strong> <code>@recordValue</code></p>
+<p class="muted">Keep the value exactly as shown. After DNS propagation, select “Verify ownership” beside the domain. This proves DNS control only; it does not activate email.</p></section>
+}
+<section class="panel"><h2>Add a domain</h2><p class="muted">Enter a domain you own or are authorised to manage. The app separately checks the Render A-record target and domain ownership with a DNS TXT challenge. Neither check configures email delivery.</p>
+<form method="post" action="/portal/domains" class="inline-form">@Html.AntiForgeryToken()<label for="domain">Domain name</label><input id="domain" name="domain" type="text" placeholder="yourdomain.com" required maxlength="253" autocomplete="url" /><span class="field-error" role="alert">@TempData["DomainError"]</span><button type="submit">Add domain</button></form></section>
 <section class="panel"><h2>Registered domains</h2>
 @if (Model.Count == 0) { <p class="muted">No domains registered yet.</p> }
-else { <div class="table-scroll"><table><thead><tr><th>Domain</th><th>Status</th><th>Expiry</th><th>DNS A-record result</th><th>Next action</th><th>DNS check</th><th>Mailboxes</th></tr></thead><tbody>
+else { <div class="table-scroll"><table><thead><tr><th>Domain</th><th>Status</th><th>Expiry</th><th>A-record</th><th>Ownership</th><th>Actions</th><th>Mailboxes</th></tr></thead><tbody>
 @foreach (var d in Model) {
-    var expired = d.ExpiresAt.HasValue && d.ExpiresAt.Value <= DateTimeOffset.UtcNow;
-    var status = expired || d.Status == SampleMvcApp.Models.DomainStatus.Expired ? "Expired" : d.Status == SampleMvcApp.Models.DomainStatus.Failed ? "Error" : d.Status.ToString();
-    var next = expired || d.Status == SampleMvcApp.Models.DomainStatus.Expired ? "Renew the domain with your registrar." :
-        d.Status == SampleMvcApp.Models.DomainStatus.Active ? "Keep DNS records in place and renew before expiry." :
-        d.DnsStatus == SampleMvcApp.Models.DnsVerificationStatus.Failed ? "Review DNS records and retry verification." :
-        d.DnsStatus == SampleMvcApp.Models.DnsVerificationStatus.Verified ? "Render's IPv4 A-record target matches. Complete ownership checks before activation." :
-        "Add the required DNS records, then verify ownership.";
-    <tr>
-        <td>@d.Name @if (string.Equals(d.Name, "markallendb.org", StringComparison.OrdinalIgnoreCase)) { <span class="reference-tag">Reference domain</span> }</td>
-        <td><span class="status-@((expired || d.Status == SampleMvcApp.Models.DomainStatus.Expired) ? "expired" : d.Status == SampleMvcApp.Models.DomainStatus.Active ? "good" : d.Status == SampleMvcApp.Models.DomainStatus.Failed ? "error" : "pending")">@status</span></td>
-        <td>@(d.ExpiresAt?.ToString("yyyy-MM-dd") ?? "Not recorded")</td>
-        <td>@d.DnsStatus</td><td>@next</td><td>
-            <form method="post" action="/portal/domains/@d.Id/verify-dns">
-                @Html.AntiForgeryToken()
-                <button type="submit">Check Render DNS</button>
-            </form>
-            <small>Expected IPv4: 216.24.57.1</small>
-        </td><td>@d.Mailboxes.Count</td>
-    </tr>
+ var expired = d.ExpiresAt.HasValue && d.ExpiresAt.Value <= DateTimeOffset.UtcNow;
+ var status = expired || d.Status == SampleMvcApp.Models.DomainStatus.Expired ? "Expired" : d.Status == SampleMvcApp.Models.DomainStatus.Failed ? "Error" : d.Status.ToString();
+ <tr><td>@d.Name @if (string.Equals(d.Name, "markallendb.org", StringComparison.OrdinalIgnoreCase)) { <span class="reference-tag">Reference domain</span> }</td>
+ <td><span class="status-@((expired || d.Status == SampleMvcApp.Models.DomainStatus.Expired) ? "expired" : d.Status == SampleMvcApp.Models.DomainStatus.Active ? "good" : d.Status == SampleMvcApp.Models.DomainStatus.Failed ? "error" : "pending")">@status</span></td>
+ <td>@(d.ExpiresAt?.ToString("yyyy-MM-dd") ?? "Not recorded")</td><td>@d.DnsStatus</td>
+ <td>@(d.OwnershipVerifiedAt.HasValue ? $"Verified {d.OwnershipVerifiedAt.Value:u}" : d.OwnershipChallengeExpiresAt > DateTimeOffset.UtcNow ? "Challenge pending" : "Not verified")</td>
+ <td><form method="post" action="/portal/domains/@d.Id/ownership-challenge">@Html.AntiForgeryToken()<button type="submit">Generate TXT challenge</button></form>
+ <form method="post" action="/portal/domains/@d.Id/verify-ownership">@Html.AntiForgeryToken()<button type="submit" @(d.OwnershipChallengeExpiresAt <= DateTimeOffset.UtcNow ? "disabled" : "")>Verify ownership</button></form>
+ <form method="post" action="/portal/domains/@d.Id/verify-dns">@Html.AntiForgeryToken()<button type="submit">Check Render A-record</button></form></td><td>@d.Mailboxes.Count</td></tr>
 }
 </tbody></table></div> }
 </section>
-<aside class="notice"><strong>Reference case: markallendb.org</strong><p>If this is the domain you intend to manage, add it above. It will appear with its own recorded status, expiry and DNS state. The DNS button checks the root domain's IPv4 answer against Render's documented target. It does not change DNS, prove ownership, verify www/CNAME, or test email. Expiry remains “Not recorded” until registrar data is connected.</p></aside>
+<aside class="notice"><strong>Important</strong><p>Only add domains you own or are authorised to manage. <code>example.com</code> is reserved for documentation and cannot be used to prove ownership. Do not try to verify it. A verified domain is not yet a live mail domain: a separate Stalwart server and mail DNS configuration are still required.</p></aside>
