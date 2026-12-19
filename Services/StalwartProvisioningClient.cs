@@ -97,7 +97,7 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
         {
             var remoteExternalId = await GetAccountProvisioningMarkerAsync(existing.RemoteId, cancellationToken);
             if (!remoteExternalId.Succeeded) return remoteExternalId;
-            return string.Equals(remoteExternalId.Message, provisioningReference, StringComparison.Ordinal)
+            return string.Equals(remoteExternalId.Message, "SampleMvcApp mailbox " + provisioningReference, StringComparison.Ordinal)
                 ? StalwartProvisioningResult.Success("Mailbox already exists on Stalwart; reusing its remote ID.", existing.RemoteId)
                 : StalwartProvisioningResult.Failure("An account with this address already exists on Stalwart but is not linked to this mailbox record. No duplicate was created.");
         }
