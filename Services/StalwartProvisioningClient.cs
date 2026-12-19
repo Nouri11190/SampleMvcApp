@@ -79,7 +79,7 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
                     @type = "User",
                     name = localPart,
                     domainId,
-                    credentials = new { @0 = new { @type = "Password", secret = password } },
+                    credentials = new Dictionary<string, object> { ["0"] = new { @type = "Password", secret = password } },
                     aliases = new { },
                     memberGroupIds = new { },
                     roles = new { @type = "User" },
