@@ -43,6 +43,7 @@ public sealed class PortalService(AppDbContext db, StalwartProvisioningClient st
     }
     public async Task<StalwartProvisioningResult> ProvisionDomainAsync(ClaimsPrincipal principal, Guid domainId, CancellationToken cancellationToken = default)
     {
+        if (!stalwart.IsEnabled) throw new InvalidOperationException("Stalwart provisioning is disabled until a real mail server is configured.");
         var domain = await GetOwnedDomainAsync(principal, domainId);
         if (string.Equals(domain.Name, "example.com", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("example.com is reserved for documentation and cannot be provisioned.");
@@ -111,6 +112,7 @@ public sealed class PortalService(AppDbContext db, StalwartProvisioningClient st
     }
     public async Task<StalwartProvisioningResult> ProvisionMailboxAsync(ClaimsPrincipal principal, Guid mailboxId, string password, CancellationToken cancellationToken = default)
     {
+        if (!stalwart.IsEnabled) throw new InvalidOperationException("Stalwart provisioning is disabled until a real mail server is configured.");
         var account = await GetOrCreateAccountAsync(principal);
         var mailbox = await db.Mailboxes.Include(x => x.HostedDomain)
             .SingleOrDefaultAsync(x => x.Id == mailboxId && x.HostedDomain!.CustomerAccountId == account.Id)
