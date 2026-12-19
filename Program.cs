@@ -44,6 +44,21 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+
+// Database migrations are opt-in. Set APPLY_DATABASE_MIGRATIONS=true for a
+// controlled deployment, then remove the setting after the migrations succeed.
+if (app.Configuration.GetValue<bool>("APPLY_DATABASE_MIGRATIONS"))
+{
+    await using var migrationScope = app.Services.CreateAsyncScope();
+    var migrationDb = migrationScope.ServiceProvider.GetService<AppDbContext>()
+        ?? throw new InvalidOperationException(
+            "APPLY_DATABASE_MIGRATIONS is enabled, but DATABASE_URL is not configured.");
+
+    app.Logger.LogInformation("Applying explicitly requested database migrations.");
+    await migrationDb.Database.MigrateAsync();
+    app.Logger.LogInformation("Requested database migrations completed.");
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
