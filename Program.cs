@@ -10,6 +10,7 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<DomainDnsVerifier>();
 builder.Services.AddHttpClient<DomainOwnershipVerifier>(client => client.Timeout = TimeSpan.FromSeconds(8));
 builder.Services.AddHttpClient<StalwartHealthService>();
+builder.Services.AddHttpClient<StalwartProvisioningClient>(client => client.Timeout = TimeSpan.FromSeconds(15));
 
 var domain = builder.Configuration["AUTH0_DOMAIN"];
 var clientId = builder.Configuration["AUTH0_CLIENT_ID"];
