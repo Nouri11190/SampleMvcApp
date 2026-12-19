@@ -48,7 +48,7 @@ public sealed class DomainOwnershipVerifierTests
     [Fact]
     public void GetRecordName_UsesDedicatedSubdomain()
     {
-        Assert.Equal("_samplemvcapp-verification@example.net".Replace("@", "."), DomainOwnershipVerifier.GetRecordName("EXAMPLE.NET"));
+        Assert.Equal("_samplemvcapp-verification.example.net", DomainOwnershipVerifier.GetRecordName("EXAMPLE.NET"));
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory) : HttpMessageHandler
