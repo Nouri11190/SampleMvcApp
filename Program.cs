@@ -8,7 +8,7 @@ using SampleMvcApp.Services;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<DomainDnsVerifier>();
-builder.Services.AddHttpClient<DomainOwnershipVerifier>();
+builder.Services.AddHttpClient<DomainOwnershipVerifier>(client => client.Timeout = TimeSpan.FromSeconds(8));
 builder.Services.AddHttpClient<StalwartHealthService>();
 
 var domain = builder.Configuration["AUTH0_DOMAIN"];
