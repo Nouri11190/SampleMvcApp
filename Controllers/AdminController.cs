@@ -18,6 +18,10 @@ public sealed class AdminController(ILogger<AdminController> logger) : Controlle
         if (db is null) return DatabaseUnavailable();
         try
         {
+            var mailServerService = HttpContext.RequestServices.GetService<SampleMvcApp.Services.StalwartHealthService>();
+            var mailServer = mailServerService is null
+                ? new SampleMvcApp.Services.StalwartHealthResult("not_configured", false, false, null, "Stalwart health service is unavailable.")
+                : await mailServerService.CheckAsync(HttpContext.RequestAborted);
             var model = new AdminDashboardViewModel(
                 await db.CustomerAccounts.CountAsync(),
                 await db.HostedDomains.CountAsync(),
@@ -34,7 +38,8 @@ public sealed class AdminController(ILogger<AdminController> logger) : Controlle
                 await db.HostedDomains.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(5)
                     .Select(x => new AdminRecentDomain(x.Name, x.CustomerAccount!.Email, x.Status.ToString(), x.DnsStatus.ToString(), x.CreatedAt)).ToListAsync(),
                 await db.Mailboxes.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(5)
-                    .Select(x => new AdminRecentMailbox(x.LocalPart + "@" + x.HostedDomain!.Name, x.HostedDomain.CustomerAccount!.Email, x.Status.ToString(), x.CreatedAt)).ToListAsync());
+                    .Select(x => new AdminRecentMailbox(x.LocalPart + "@" + x.HostedDomain!.Name, x.HostedDomain.CustomerAccount!.Email, x.Status.ToString(), x.CreatedAt)).ToListAsync(),
+                mailServer);
             return View(model);
         }
         catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or TimeoutException)
@@ -101,7 +106,8 @@ public sealed record AdminDashboardViewModel(
     int CustomerCount, int DomainCount, int MailboxCount, int ActiveDomainCount, int ActiveMailboxCount,
     int DomainsNeedingAttention, int MailboxesNeedingAttention, int DnsVerifiedCount, int DnsNotCheckedCount,
     bool DatabaseConnected, IReadOnlyList<AdminRecentCustomer> RecentCustomers,
-    IReadOnlyList<AdminRecentDomain> RecentDomains, IReadOnlyList<AdminRecentMailbox> RecentMailboxes);
+    IReadOnlyList<AdminRecentDomain> RecentDomains, IReadOnlyList<AdminRecentMailbox> RecentMailboxes,
+    SampleMvcApp.Services.StalwartHealthResult MailServer);
 public sealed record AdminRecentCustomer(string DisplayName, string Email, DateTimeOffset CreatedAt);
 public sealed record AdminRecentDomain(string Name, string CustomerEmail, string Status, string DnsStatus, DateTimeOffset CreatedAt);
 public sealed record AdminRecentMailbox(string Address, string CustomerEmail, string Status, DateTimeOffset CreatedAt);
