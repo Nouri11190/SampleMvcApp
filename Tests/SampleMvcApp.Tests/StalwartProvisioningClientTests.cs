@@ -85,6 +85,39 @@ public sealed class StalwartProvisioningClientTests
     }
 
     [Fact]
+    public async Task RetryReusesOnlyTheAccountMarkedForThisMailbox()
+    {
+        var handler = new StubHandler(request =>
+        {
+            var body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (body.Contains("x:Account/query", StringComparison.Ordinal))
+                return JsonResponse("""{"methodResponses":[["x:Account/query",{"ids":["account-existing"]},"samplemvcapp"]]}""");
+            if (body.Contains("x:Account/get", StringComparison.Ordinal))
+                return JsonResponse("""{"methodResponses":[["x:Account/get",{"list":[{"id":"account-existing","description":"SampleMvcApp mailbox stable-ref"}]},"samplemvcapp"]]}""");
+            throw new InvalidOperationException("An existing mailbox should not be created again.");
+        });
+        var client = CreateClient(handler);
+
+        var result = await client.CreateMailboxAsync("domain-123", "info", "A-long-test-password-123!", 1024, "stable-ref");
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("account-existing", result.RemoteId);
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task RemoteDeletionRequiresStalwartConfirmation()
+    {
+        var handler = new StubHandler(_ => JsonResponse("""{"methodResponses":[["x:Account/set",{"destroyed":["account-123"]},"samplemvcapp"]]}"""));
+        var client = CreateClient(handler);
+
+        var result = await client.DeleteMailboxAsync("account-123");
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task RejectsNonHttpsServerAddressBeforeSendingCredentials()
     {
         var handler = new StubHandler(_ => throw new InvalidOperationException("No request expected."));
