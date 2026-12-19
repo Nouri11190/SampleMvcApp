@@ -8,6 +8,7 @@ using SampleMvcApp.Services;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<DomainDnsVerifier>();
+builder.Services.AddHttpClient<StalwartHealthService>();
 
 var domain = builder.Configuration["AUTH0_DOMAIN"];
 var clientId = builder.Configuration["AUTH0_CLIENT_ID"];
@@ -71,6 +72,10 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Json(new { status = "ok", app = "SampleMvcApp" }));
+
+app.MapGet("/admin/mail-server/status", async (StalwartHealthService mailServer, CancellationToken cancellationToken) =>
+    Results.Json(await mailServer.CheckAsync(cancellationToken)))
+    .RequireAuthorization("OwnerOnly");
 
 app.MapGet("/ready", async (IServiceProvider services, ILogger<Program> logger) =>
 {

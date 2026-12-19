@@ -75,3 +75,8 @@ DNS providers differ. Inspect existing records before changing anything, especia
 - Passwords are not stored or displayed by the portal.
 - The owner policy compares the configured owner subject exactly; if unset, nobody receives owner access.
 - Keep the existing Render service available until all changes have passed CI and the updated production deployment has been verified.
+
+
+## Stalwart mail-server integration
+
+The Stalwart integration foundation and deployment prerequisites are documented in [docs/STALWART_INTEGRATION.md](docs/STALWART_INTEGRATION.md). The owner-only connectivity check is available at `/admin/mail-server/status` after Stalwart is deployed and configured.
