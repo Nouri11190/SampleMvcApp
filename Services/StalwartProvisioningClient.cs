@@ -71,33 +71,33 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
     }
 
     public async Task<StalwartProvisioningResult> CreateMailboxAsync(
-        string domainId, string localPart, string password, long quotaBytes, string externalId,
+        string domainId, string localPart, string password, long quotaBytes, string provisioningReference,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(password) || password.Length < 12)
             return Task.FromResult(StalwartProvisioningResult.Failure("Mailbox password must contain at least 12 characters."));
         if (quotaBytes < 1)
             return Task.FromResult(StalwartProvisioningResult.Failure("Mailbox quota must be greater than zero."));
-        if (string.IsNullOrWhiteSpace(externalId))
+        if (string.IsNullOrWhiteSpace(provisioningReference))
             return Task.FromResult(StalwartProvisioningResult.Failure("A stable mailbox reference is required for safe provisioning."));
 
-        return await CreateMailboxIdempotentlyAsync(domainId, localPart, password, quotaBytes, externalId, cancellationToken);
+        return await CreateMailboxIdempotentlyAsync(domainId, localPart, password, quotaBytes, provisioningReference, cancellationToken);
     }
 
     public Task<StalwartProvisioningResult> DeleteMailboxAsync(string accountId, CancellationToken cancellationToken = default) =>
         ExecuteAsync("x:Account/set", new { destroy = new[] { accountId } }, cancellationToken, expectedDestroyedId: accountId);
 
     private async Task<StalwartProvisioningResult> CreateMailboxIdempotentlyAsync(
-        string domainId, string localPart, string password, long quotaBytes, string externalId, CancellationToken cancellationToken)
+        string domainId, string localPart, string password, long quotaBytes, string provisioningReference, CancellationToken cancellationToken)
     {
         var existing = await QueryRemoteIdAsync("x:Account/query",
             new { filter = new { name = localPart, domainId } }, cancellationToken);
         if (!existing.Succeeded) return existing;
         if (!string.IsNullOrWhiteSpace(existing.RemoteId))
         {
-            var remoteExternalId = await GetAccountExternalIdAsync(existing.RemoteId, cancellationToken);
+            var remoteExternalId = await GetAccountProvisioningMarkerAsync(existing.RemoteId, cancellationToken);
             if (!remoteExternalId.Succeeded) return remoteExternalId;
-            return string.Equals(remoteExternalId.Message, externalId, StringComparison.Ordinal)
+            return string.Equals(remoteExternalId.Message, provisioningReference, StringComparison.Ordinal)
                 ? StalwartProvisioningResult.Success("Mailbox already exists on Stalwart; reusing its remote ID.", existing.RemoteId)
                 : StalwartProvisioningResult.Failure("An account with this address already exists on Stalwart but is not linked to this mailbox record. No duplicate was created.");
         }
@@ -111,7 +111,7 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
                     ["@type"] = "User",
                     ["name"] = localPart,
                     ["domainId"] = domainId,
-                    ["externalId"] = externalId,
+                    ["description"] = "SampleMvcApp mailbox " + provisioningReference,
                     ["credentials"] = new Dictionary<string, object>
                     {
                         ["0"] = new Dictionary<string, object> { ["@type"] = "Password", ["secret"] = password }
@@ -152,21 +152,21 @@ public sealed class StalwartProvisioningClient(HttpClient httpClient, IConfigura
         catch (JsonException) { return StalwartProvisioningResult.Failure("Stalwart returned an invalid JMAP response."); }
     }
 
-    private async Task<StalwartProvisioningResult> GetAccountExternalIdAsync(string accountId, CancellationToken cancellationToken)
+    private async Task<StalwartProvisioningResult> GetAccountProvisioningMarkerAsync(string accountId, CancellationToken cancellationToken)
     {
         if (!TryGetConfiguration(out var endpoint, out var token, out var error))
             return StalwartProvisioningResult.Failure(error);
         try
         {
             using var request = CreateRequest(endpoint, token, "x:Account/get",
-                new { ids = new[] { accountId }, properties = new[] { "id", "externalId" } });
+                new { ids = new[] { accountId }, properties = new[] { "id", "description" } });
             using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
                 return StalwartProvisioningResult.Failure($"Stalwart management API returned HTTP {(int)response.StatusCode}.");
             using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
             if (!FindMethodResponse(document.RootElement, "x:Account/get", out var result) ||
                 !result.TryGetProperty("list", out var list) || list.ValueKind != JsonValueKind.Array ||
-                list.GetArrayLength() != 1 || !list[0].TryGetProperty("externalId", out var externalId))
+                list.GetArrayLength() != 1 || !list[0].TryGetProperty("description", out var externalId))
                 return StalwartProvisioningResult.Failure("Stalwart could not confirm the existing account reference.");
             return StalwartProvisioningResult.Success(externalId.GetString() ?? "");
         }
