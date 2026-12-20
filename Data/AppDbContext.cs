@@ -8,6 +8,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<CustomerAccount> CustomerAccounts => Set<CustomerAccount>();
     public DbSet<HostedDomain> HostedDomains => Set<HostedDomain>();
     public DbSet<Mailbox> Mailboxes => Set<Mailbox>();
+    public DbSet<DomainDnsRecord> DomainDnsRecords => Set<DomainDnsRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,6 +46,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(x => x.StalwartAccountId).HasMaxLength(128);
             entity.Property(x => x.ProvisioningError).HasMaxLength(500);
             entity.HasOne(x => x.HostedDomain).WithMany(x => x.Mailboxes)
+                .HasForeignKey(x => x.HostedDomainId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DomainDnsRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.HostedDomainId, x.Name, x.Type }).IsUnique();
+            entity.Property(x => x.Name).HasMaxLength(253).IsRequired();
+            entity.Property(x => x.Type).HasMaxLength(10).IsRequired();
+            entity.Property(x => x.Value).HasMaxLength(2048).IsRequired();
+            entity.HasOne(x => x.HostedDomain).WithMany()
                 .HasForeignKey(x => x.HostedDomainId).OnDelete(DeleteBehavior.Cascade);
         });
     }
