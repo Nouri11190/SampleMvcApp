@@ -23,6 +23,8 @@ public sealed class HostedDomain
     public string? OwnershipChallenge { get; set; }
     public DateTimeOffset? OwnershipChallengeExpiresAt { get; set; }
     public DateTimeOffset? OwnershipVerifiedAt { get; set; }
+    // Set only after an external DNS query confirms parent-zone NS delegation to our nameservers.
+    public DateTimeOffset? NameserverDelegationVerifiedAt { get; set; }
     public string? StalwartDomainId { get; set; }
     public string? ProvisioningError { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }
