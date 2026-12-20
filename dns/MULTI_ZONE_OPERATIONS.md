@@ -6,7 +6,7 @@ The current CoreDNS configuration is deliberately limited to the reserved test z
 
 ## How CoreDNS multi-zone loading works
 
-The CoreDNS `auto` plugin reads RFC 1035 master files from a directory. A file is reloaded when its SOA serial changes, and new or removed files are detected on the configured scan interval. The plugin must also be configured as authoritative for the zone names: merely finding a zone file on disk does not make CoreDNS answer authoritatively for that zone.
+The CoreDNS `auto` plugin reads RFC 1035 master files from a directory. Its nested `reload 30s` directive scans zone files for additions, removals, and SOA serial changes. The plugin must also be configured as authoritative for the zone names: merely finding a zone file on disk does not make CoreDNS answer authoritatively for that zone.
 
 The intended generated configuration for a set of approved zones is one CoreDNS server block with the exact zone names listed in the `auto` directive, for example:
 
@@ -14,14 +14,17 @@ The intended generated configuration for a set of approved zones is one CoreDNS 
 .:53 {
     errors
     log
-    auto lab.test example.test {
-        directory /etc/coredns/zones ^(.*)\\.zone$ {1}
+    reload 30s
+    auto example.test lab.test {
+        directory /etc/coredns/zones ^(.*)\.zone$ {1}
         reload 30s
     }
 }
+health :8080
+ready :8181
 ```
 
-Each approved zone is published as `/etc/coredns/zones/<zone>.zone`. The regular expression extracts the zone origin from the filename. The `.` server block provides a shared listener; the `auto` zone list restricts authoritative answers to the configured names. The example names above are for testing only.
+The outer `reload 30s` is the CoreDNS reload plugin: it watches the Corefile itself and gracefully reloads a changed valid configuration. The `reload 30s` inside `auto` watches the zone-file directory. These are separate responsibilities. Each approved zone is published as `/etc/coredns/zones/<zone>.zone`; the regular expression extracts the zone origin from the filename. The `.` server block provides a shared listener, while the explicit `auto` zone list restricts which names are authoritative. The example names above are for testing only.
 
 ## Safe publication pipeline
 
@@ -34,7 +37,7 @@ The production publisher must follow this order:
 5. Validate each zone file and its SOA/NS authority data before publication.
 6. Write files to temporary paths and atomically replace the previous files.
 7. Generate the Corefile from the complete approved-zone list, validate the generated configuration with the same CoreDNS image/version, then atomically replace it.
-8. Reload/restart CoreDNS only after validation succeeds. Retain the last known-good Corefile and zone files for rollback.
+8. Let the CoreDNS reload plugin load the new Corefile only after validation succeeds. Retain the last known-good Corefile and zone files for rollback.
 9. Record a publication result per zone and expose the last successful serial/time to the owner.
 10. Run DNS queries over both UDP and TCP and verify SOA, NS, A/AAAA, MX, TXT, CAA and negative answers.
 
