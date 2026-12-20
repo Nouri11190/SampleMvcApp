@@ -36,8 +36,7 @@ services:
     ports:
       - "${WEB_HTTP_PORT:-8081}:8080"
     volumes:
-      - ./Corefile:/var/lib/samplemvcapp/dns/Corefile
-      - ./zones:/var/lib/samplemvcapp/dns/zones
+      - ./dns-config:/var/lib/samplemvcapp/dns
     networks:
       - private
 
@@ -52,8 +51,7 @@ services:
       - "53:53/udp"
       - "53:53/tcp"
     volumes:
-      - ./Corefile:/etc/coredns/Corefile:ro
-      - ./zones:/etc/coredns/zones:ro
+      - ./dns-config:/etc/coredns:ro
     networks:
       - private
 
