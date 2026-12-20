@@ -115,10 +115,11 @@ public sealed class DnsRecordsController(AppDbContext db, SampleMvcApp.Services.
         HostedDomain changedDomain, Guid domainId, CancellationToken cancellationToken)
     {
         // Rebuild the complete approved set from PostgreSQL on every change.
-        // Ownership verification alone is insufficient: a domain must also
-        // be Active and have verified DNS status before becoming authoritative.
+        // Require ownership, explicit parent-zone nameserver delegation verification,
+        // Active lifecycle state, and the separate application DNS check.
         var approvedDomains = await db.HostedDomains.AsNoTracking()
             .Where(x => x.OwnershipVerifiedAt != null &&
+                        x.NameserverDelegationVerifiedAt != null &&
                         x.Status == DomainStatus.Active &&
                         x.DnsStatus == DnsVerificationStatus.Verified)
             .OrderBy(x => x.Name)
