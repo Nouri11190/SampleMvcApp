@@ -32,6 +32,21 @@ public sealed class DnsRecordsController(AppDbContext db) : ControllerBase
         return Ok(new DnsZoneResponse(domain.Name, records));
     }
 
+    [HttpGet("zone-file")]
+    public async Task<IActionResult> ExportZoneFile(Guid domainId, CancellationToken cancellationToken)
+    {
+        var domain = await GetOwnedDomainAsync(domainId, cancellationToken);
+        if (domain is null) return NotFound(new { error = "Domain not found." });
+
+        var records = await db.DomainDnsRecords.AsNoTracking()
+            .Where(x => x.HostedDomainId == domainId)
+            .OrderBy(x => x.Name).ThenBy(x => x.Type)
+            .ToListAsync(cancellationToken);
+
+        var zoneFile = SampleMvcApp.Services.DnsZoneFileRenderer.Render(domain.Name, records);
+        return File(System.Text.Encoding.UTF8.GetBytes(zoneFile), "text/dns", $"{domain.Name}.zone");
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Guid domainId, [FromBody] CreateDnsRecordRequest input, CancellationToken cancellationToken)
