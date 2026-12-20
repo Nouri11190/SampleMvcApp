@@ -28,33 +28,19 @@ public sealed class CoreDnsCorefileRenderer
         if (orderedZones.Length == 0)
             return "health :8080\nready :8181\n";
 
-        return $"""
-            .:53 {{
-                errors
-                log
-                reload 30s
-                auto {string.Join(' ', orderedZones)} {{
-                    directory /etc/coredns/zones ^(.*)\.zone$ {{1}}
-                    reload 30s
-                }}
-            }}
-
-            health :8080
-            ready :8181
-            """.Replace("\r\n", "\n", StringComparison.Ordinal);
-    }
-
-    private static string NormalizeAndValidate(string zone)
-    {
-        if (string.IsNullOrWhiteSpace(zone))
-            throw new ArgumentException("Every authoritative zone must be a valid DNS domain name.", nameof(zone));
-
-        var trimmed = zone.Trim();
-        var normalized = (trimmed.EndsWith(".", StringComparison.Ordinal) ? trimmed[..^1] : trimmed).ToLowerInvariant();
-        if (normalized.Length is 0 or > 253 ||
-            !normalized.Split('.').All(label => LabelPattern.IsMatch(label)))
-            throw new ArgumentException($"Invalid authoritative DNS zone: '{zone}'.", nameof(zone));
-
-        return normalized;
-    }
-}
+        var lines = new[]
+        {
+            ".:53 {",
+            "    errors",
+            "    log",
+            "    reload 30s",
+            $"    auto {string.Join(' ', orderedZones)} {{",
+            "        directory /etc/coredns/zones ^(.*)\\\\.zone$ {1}",
+            "        reload 30s",
+            "    }",
+            "}",
+            "",
+            "health :8080",
+            "ready :8181"
+        };
+        return string.Join("\\n", lines) + "\\n";
