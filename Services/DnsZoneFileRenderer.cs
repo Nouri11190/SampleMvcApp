@@ -19,7 +19,8 @@ public static class DnsZoneFileRenderer
 
         var origin = domain + ".";
         var nameserver = "ns1." + origin;
-        // Unix seconds remain within the unsigned 32-bit SOA serial range until 2106 and advance much more frequently than an hourly date serial.\n        var serial = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        // Unix seconds remain within the unsigned 32-bit SOA serial range until 2106 and advance much more frequently than an hourly date serial.
+        var serial = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
         var output = new StringBuilder();
         output.AppendLine("$ORIGIN " + origin);
         output.AppendLine("$TTL 3600");
