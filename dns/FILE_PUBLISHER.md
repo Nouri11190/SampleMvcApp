@@ -9,13 +9,23 @@ Set these values only when the ASP.NET application and the separately managed Co
 - `DNS_ZONE_PUBLISH_DIRECTORY`: writable directory for `<domain>.zone` files.
 - `DNS_COREFILE_PATH`: writable path to the CoreDNS `Corefile` used by the DNS process.
 
-The application writes only normalized DNS domain filenames beneath the configured zone directory. It writes a temporary file first and atomically replaces the target. When `DNS_COREFILE_PATH` is configured, it enumerates the `*.zone` files in that dedicated directory, validates their filenames, and regenerates the CoreDNS `auto` zone list. The Corefile is also replaced through a temporary file in its own directory. A process-wide lock serializes publisher calls within one application process.
+The application now reconciles the complete approved zone set supplied by PostgreSQL. It writes current approved zone files atomically, generates the CoreDNS `auto` list from exactly those approved names, replaces the Corefile atomically, and then removes stale zone files. The Corefile is switched before withdrawn files are removed, avoiding a period where the active configuration still references a file that has already been deleted. A process-wide lock serializes publisher calls within one application process.
 
-**Every `.zone` file in the configured directory is treated as an approved zone.** Keep this directory dedicated to zones that have passed ownership and activation checks. Do not place example, backup, or unapproved zone files in it. This implementation does not query PostgreSQL for approval state and does not remove a zone file when a domain is deactivated or deleted; zone withdrawal needs its own explicit lifecycle operation before production use.
+## Approval policy
 
-## CoreDNS configuration behavior
+A domain is included in publication only when all three database conditions are true:
 
-The generated Corefile uses the exact sorted zone filenames as the `auto` plugin's authoritative zone list, for example:
+- `OwnershipVerifiedAt` is present.
+- `Status == DomainStatus.Active`.
+- `DnsStatus == DnsVerificationStatus.Verified`.
+
+The authenticated DNS-record create/delete endpoint reloads the complete approved domain set from PostgreSQL on each change. Suspended, pending, failed, expired, unverified, or deleted domains are therefore omitted from the next reconciliation and their old zone files are withdrawn.
+
+This reconciliation currently runs when a customer creates or deletes a DNS record. A separate lifecycle trigger or scheduled reconciliation is still required to withdraw a zone immediately when a domain's status changes without a DNS-record operation. Do not treat the present integration as a complete lifecycle controller yet.
+
+## Generated CoreDNS configuration
+
+For two approved zones, the generated Corefile resembles:
 
 ```text
 .:53 {
@@ -32,9 +42,9 @@ health :8080
 ready :8181
 ```
 
-The outer `reload` plugin watches the Corefile. The nested `auto` plugin reload watches zone files. They are separate. Mount the same zone directory read-only into CoreDNS and mount the Corefile path so the application can atomically replace it. CoreDNS must be configured to read exactly that path.
+The outer `reload` plugin watches the Corefile. The nested `auto` plugin watches zone files. Mount the same zone directory read-only into CoreDNS and mount the Corefile path so the application can atomically replace it. CoreDNS must be configured to read exactly that path.
 
-The publisher generates a fixed Corefile template and validates domain names before inserting them. It does **not** execute Docker, run `coredns -conf`, restart a container, or independently prove that CoreDNS accepted the reload. Confirm the DNS process logs and query each zone over UDP and TCP after deployment. If CoreDNS rejects a new Corefile, the previous running configuration should remain in service; inspect logs and restore the last known-good file if necessary.
+The publisher generates a fixed Corefile template and validates domain names before inserting them. It does **not** execute Docker, run `coredns -conf`, restart a container, or independently prove that CoreDNS accepted the reload. Confirm the DNS process logs and query each zone over UDP and TCP after deployment. Validate generated Corefiles with the exact deployed CoreDNS image before enabling this in production.
 
 ## Current local test environment
 
@@ -44,11 +54,11 @@ For an integrated self-hosted deployment, define a shared persistent volume and 
 
 ## API publication status
 
-When a DNS record is created or deleted through the authenticated customer API, the application renders the updated zone and calls the publisher. The result includes:
+When a DNS record is created or deleted through the authenticated customer API, the application reconciles all currently approved domains. The result includes:
+
 - `disabled`: no zone directory is configured;
-- `published` with `corefileStatus: not_configured`: zone file written, but no Corefile update was requested;
-- `published` with `corefileStatus: published`: zone file and generated Corefile were written;
-- `failed`: record changes were saved, but file publication failed.
+- `published`: the approved zone set was written and the Corefile was updated when configured;
+- `failed`: database records were saved, but file publication failed.
 
 This is a post-save operation. A failed file write does not pretend the database change was rolled back. The authenticated zone-file export endpoint remains available for recovery.
 
@@ -58,13 +68,11 @@ This publisher does not create a public domain, register a TLD, delegate a domai
 
 The current Render web service is not a public authoritative DNS host and does not share storage with CoreDNS. Do not configure this publisher on Render.
 
-## Production work still required
+## Remaining production work
 
-Before treating this as a production DNS control plane:
-1. Connect the publisher to an explicit database query for verified, active domains rather than trusting every file in a directory.
-2. Add a safe withdraw operation for deactivated/deleted domains and remove them from the generated Corefile only after policy checks.
-3. Add a cross-process lock or single-writer queue if multiple application instances can publish.
-4. Validate generated Corefiles and zone files using the exact deployed CoreDNS image before replacing the live configuration.
-5. Preserve and restore a last-known-good generation if either write or reload fails.
-6. Record publication generation, SOA serial, and per-domain status.
-7. Test authoritative SOA/NS/record answers and negative responses over both UDP and TCP from an external network.
+1. Add a lifecycle event or scheduled reconciliation so domain status changes withdraw zones without waiting for a DNS-record edit.
+2. Add a cross-process lock or single-writer queue if multiple application instances can publish.
+3. Validate generated Corefiles and zone files using the exact deployed CoreDNS image before replacing the live configuration.
+4. Preserve and restore a last-known-good generation if either write or reload fails; record a publication generation and per-domain status.
+5. Add external UDP/TCP authoritative answer tests and monitor the CoreDNS reload/ready endpoints.
+6. Add DNSSEC signing, key storage, rollover, DS publication, and validation before claiming DNSSEC support.
