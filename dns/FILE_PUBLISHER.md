@@ -13,15 +13,20 @@ The application now reconciles the complete approved zone set supplied by Postgr
 
 ## Approval policy
 
-A domain is included in publication only when all three database conditions are true:
+A domain is included in publication only when all four database conditions are true:
 
 - `OwnershipVerifiedAt` is present.
+- `NameserverDelegationVerifiedAt` is present, set only after checking the parent-zone NS delegation.
 - `Status == DomainStatus.Active`.
 - `DnsStatus == DnsVerificationStatus.Verified`.
 
-The authenticated DNS-record create/delete endpoint reloads the complete approved domain set from PostgreSQL on each change. Suspended, pending, failed, expired, unverified, or deleted domains are therefore omitted from the next reconciliation and their old zone files are withdrawn.
+The authenticated DNS-record create/delete endpoint reloads the complete approved domain set from PostgreSQL on each change. The periodic reconciliation applies the same four-part gate. The separate `DnsStatus` check is not a substitute for parent-zone delegation verification. Suspended, pending, failed, expired, unverified, or deleted domains are therefore omitted from the next reconciliation and their old zone files are withdrawn.
 
 The application also runs a database-backed reconciliation service at startup and every two minutes whenever a database connection is configured. It rebuilds the approved set from PostgreSQL, so suspension, expiry, verification loss, or deletion is reflected on the next cycle even if no DNS record is edited. Customer DNS-record create/delete operations also trigger an immediate reconciliation. This is periodic withdrawal, not instantaneous revocation; allow up to one reconciliation interval plus deployment/reload time.
+
+## Delegation verification status
+
+`HostedDomain.NameserverDelegationVerifiedAt` and its database migration now separate parent-zone NS delegation from the existing application A-record/DNS check. Both immediate and scheduled publication filters require this timestamp. No code path currently sets it automatically; therefore a domain cannot enter the public publication set until a dedicated external NS-delegation verifier is implemented and tested. This is an intentional fail-closed state, not a claim that delegation is already working.
 
 ## Generated CoreDNS configuration
 
@@ -70,7 +75,7 @@ The current Render web service is not a public authoritative DNS host and does n
 
 ## Remaining production work
 
-1. Add a lifecycle event or scheduled reconciliation so domain status changes withdraw zones without waiting for a DNS-record edit.
+1. Implement and test an external parent-zone NS-delegation verifier; only that verifier may set `NameserverDelegationVerifiedAt`, and it must clear the timestamp when delegation no longer matches.
 2. Add a cross-process lock or single-writer queue if multiple application instances can publish.
 3. Validate generated Corefiles and zone files using the exact deployed CoreDNS image before replacing the live configuration.
 4. Preserve and restore a last-known-good generation if either write or reload fails; record a publication generation and per-domain status.
