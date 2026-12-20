@@ -26,7 +26,9 @@ The application also runs a database-backed reconciliation service at startup an
 
 ## Delegation verification status
 
-`HostedDomain.NameserverDelegationVerifiedAt` and its database migration now separate parent-zone NS delegation from the existing application A-record/DNS check. Both immediate and scheduled publication filters require this timestamp. No code path currently sets it automatically; therefore a domain cannot enter the public publication set until a dedicated external NS-delegation verifier is implemented and tested. This is an intentional fail-closed state, not a claim that delegation is already working.
+`HostedDomain.NameserverDelegationVerifiedAt` and its database migration separate parent-zone NS delegation from the existing application A-record/DNS check. The dedicated `NameserverDelegationVerifier` now checks referrals directly against configured parent-authoritative server IPs and requires an exact match with the expected child nameservers. The background reconciliation refreshes the proof timestamp on success and clears it when verification fails. Both immediate and scheduled publication filters require this timestamp.
+
+Configure exact per-domain profiles with `DNS_DELEGATION_PROFILES_JSON` when domains belong to different parent zones. Parent server IPs must come from the actual parent registry/authoritative infrastructure; the verifier deliberately does not guess them. This code has not yet been validated against a real delegated public domain, and it does not create delegation or glue. The fail-closed gate therefore remains closed until valid profiles and real external delegation are in place.
 
 ## Generated CoreDNS configuration
 
@@ -75,9 +77,8 @@ The current Render web service is not a public authoritative DNS host and does n
 
 ## Remaining production work
 
-1. Implement and test an external parent-zone NS-delegation verifier; only that verifier may set `NameserverDelegationVerifiedAt`, and it must clear the timestamp when delegation no longer matches.
-2. Add a cross-process lock or single-writer queue if multiple application instances can publish.
-3. Validate generated Corefiles and zone files using the exact deployed CoreDNS image before replacing the live configuration.
-4. Preserve and restore a last-known-good generation if either write or reload fails; record a publication generation and per-domain status.
-5. Add external UDP/TCP authoritative answer tests and monitor the CoreDNS reload/ready endpoints.
-6. Add DNSSEC signing, key storage, rollover, DS publication, and validation before claiming DNSSEC support.
+1. Add a cross-process lock or single-writer queue if multiple application instances can publish.
+2. Validate generated Corefiles and zone files using the exact deployed CoreDNS image before replacing the live configuration.
+3. Preserve and restore a last-known-good generation if either write or reload fails; record a publication generation and per-domain status.
+4. Add external UDP/TCP authoritative answer tests and monitor the CoreDNS reload/ready endpoints.
+5. Add DNSSEC signing, key storage, rollover, DS publication, and validation before claiming DNSSEC support.
