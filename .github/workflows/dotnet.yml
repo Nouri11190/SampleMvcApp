@@ -27,3 +27,7 @@ jobs:
         run: dotnet test Tests/SampleMvcApp.Tests/SampleMvcApp.Tests.csproj --configuration Release
       - name: Build Docker image
         run: docker build --tag samplemvcapp:ci .
+      - name: Validate self-hosted Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci-only-validation-password
+        run: docker compose -f self-hosted/compose.yaml config --quiet
