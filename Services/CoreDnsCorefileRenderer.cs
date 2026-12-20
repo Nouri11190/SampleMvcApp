@@ -41,7 +41,7 @@ public sealed class CoreDnsCorefileRenderer
 
             health :8080
             ready :8181
-            """.Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
+            """.Replace("\r\n", "\n", StringComparison.Ordinal);
     }
 
     private static string NormalizeAndValidate(string zone)
@@ -49,7 +49,8 @@ public sealed class CoreDnsCorefileRenderer
         if (string.IsNullOrWhiteSpace(zone))
             throw new ArgumentException("Every authoritative zone must be a valid DNS domain name.", nameof(zone));
 
-        var normalized = zone.Trim().TrimEnd('.').ToLowerInvariant();
+        var trimmed = zone.Trim();
+        var normalized = (trimmed.EndsWith('.', StringComparison.Ordinal) ? trimmed[..^1] : trimmed).ToLowerInvariant();
         if (normalized.Length is 0 or > 253 ||
             !normalized.Split('.').All(label => LabelPattern.IsMatch(label)))
             throw new ArgumentException($"Invalid authoritative DNS zone: '{zone}'.", nameof(zone));
