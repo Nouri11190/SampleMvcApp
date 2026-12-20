@@ -1,0 +1,53 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using SampleMvcApp.Models;
+
+namespace SampleMvcApp.Services;
+
+/// <summary>
+/// Renders a reviewable BIND-format zone template. It does not publish or reload a DNS server.
+/// </summary>
+public static class DnsZoneFileRenderer
+{
+    public static string Render(string domain, IReadOnlyCollection<DomainDnsRecord> records)
+    {
+        domain = domain.Trim().TrimEnd('.').ToLowerInvariant();
+        if (domain.Length is 0 or > 253 || !domain.Split('.').All(label =>
+            label.Length is >= 1 and <= 63 &&
+            Regex.IsMatch(label, @"^(?!-)[a-z0-9-]+(?<!-)$", RegexOptions.CultureInvariant)))
+            throw new ArgumentException("A valid DNS domain name is required.", nameof(domain));
+
+        var origin = domain + ".";
+        var nameserver = "ns1." + origin;
+        var serial = DateTime.UtcNow.ToString("yyyyMMddHH", System.Globalization.CultureInfo.InvariantCulture);
+        var output = new StringBuilder();
+        output.AppendLine("$ORIGIN " + origin);
+        output.AppendLine("$TTL 3600");
+        output.AppendLine();
+        output.AppendLine("@ IN SOA " + nameserver + " hostmaster." + origin + " (");
+        output.AppendLine("    " + serial + " ; serial");
+        output.AppendLine("    7200 ; refresh");
+        output.AppendLine("    3600 ; retry");
+        output.AppendLine("    1209600 ; expire");
+        output.AppendLine("    3600 ; negative cache");
+        output.AppendLine(")");
+        output.AppendLine("@ IN NS " + nameserver);
+
+        foreach (var record in records.OrderBy(x => x.Name, StringComparer.Ordinal).ThenBy(x => x.Type, StringComparer.Ordinal))
+        {
+            var owner = record.Name == "@" ? "@" : record.Name + "." + origin;
+            var value = record.Type == "TXT" ? QuoteTxt(record.Value) : record.Value;
+            output.Append(owner).Append(" ").Append(record.TtlSeconds)
+                .Append(" IN ").Append(record.Type).Append(" ").AppendLine(value);
+        }
+
+        return output.ToString();
+    }
+
+    private static string QuoteTxt(string value)
+    {
+        if (value.Length >= 2 && value.StartsWith('"') && value.EndsWith('"'))
+            return value;
+        return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+    }
+}
