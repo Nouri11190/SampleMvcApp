@@ -49,7 +49,7 @@ jobs:
               log
               reload 30s
               auto example.test {
-                  directory /etc/coredns/zones ^(.*)\\.zone$ {1}
+                  directory /etc/coredns/zones ^(.*)\.zone$ {1}
                   reload 30s
               }
           }
