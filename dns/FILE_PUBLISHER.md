@@ -43,10 +43,9 @@ For two approved zones, the generated Corefile resembles:
         directory /etc/coredns/zones ^(.*)\.zone$ {1}
         reload 30s
     }
+    health :8080
+    ready :8181
 }
-
-health :8080
-ready :8181
 ```
 
 The outer `reload` plugin watches the Corefile. The nested `auto` plugin watches zone files. Mount the same zone directory read-only into CoreDNS and mount the Corefile path so the application can atomically replace it. CoreDNS must be configured to read exactly that path.
