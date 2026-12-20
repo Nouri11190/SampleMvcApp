@@ -53,6 +53,7 @@ public sealed class DnsZoneReconciliationService(
 
         var approvedDomains = await db.HostedDomains.AsNoTracking()
             .Where(x => x.OwnershipVerifiedAt != null &&
+                        x.NameserverDelegationVerifiedAt != null &&
                         x.Status == DomainStatus.Active &&
                         x.DnsStatus == DnsVerificationStatus.Verified)
             .OrderBy(x => x.Name)
