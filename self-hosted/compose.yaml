@@ -7,6 +7,12 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-samplemvcapp}
       POSTGRES_USER: ${POSTGRES_USER:-samplemvcapp}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-samplemvcapp} -d ${POSTGRES_DB:-samplemvcapp}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks:
@@ -19,10 +25,12 @@ services:
     container_name: samplemvcapp-web
     restart: unless-stopped
     depends_on:
-      - database
+      database:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://0.0.0.0:8080
+      APPLY_DATABASE_MIGRATIONS: ${APPLY_DATABASE_MIGRATIONS:-false}
       DATABASE_URL: Host=database;Port=5432;Database=${POSTGRES_DB:-samplemvcapp};Username=${POSTGRES_USER:-samplemvcapp};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}
       DNS_ZONE_PUBLISH_DIRECTORY: /var/lib/samplemvcapp/dns/zones
       EXPECTED_DOMAIN_IPV4: ${EXPECTED_DOMAIN_IPV4:-}
