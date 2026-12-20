@@ -1,0 +1,13 @@
+services:
+  authoritative-dns:
+    image: coredns/coredns:1.12.0
+    container_name: samplemvcapp-authoritative-dns
+    command: ["-conf", "/etc/coredns/Corefile"]
+    restart: unless-stopped
+    ports:
+      - "1053:53/udp"
+      - "1053:53/tcp"
+      - "18080:8080/tcp"
+    volumes:
+      - ./Corefile:/etc/coredns/Corefile:ro
+      - ./db.lab.test:/etc/coredns/db.lab.test:ro
