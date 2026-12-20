@@ -12,7 +12,7 @@ namespace SampleMvcApp.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/dns/zones/{domainId:guid}/records")]
-public sealed class DnsRecordsController(AppDbContext db) : ControllerBase
+public sealed class DnsRecordsController(AppDbContext db, SampleMvcApp.Services.IDnsZonePublisher publisher, ILogger<DnsRecordsController> logger) : ControllerBase
 {
     private static readonly HashSet<string> SupportedTypes =
         new(StringComparer.Ordinal) { "A", "AAAA", "CNAME", "MX", "TXT", "NS", "CAA" };
@@ -88,8 +88,9 @@ public sealed class DnsRecordsController(AppDbContext db) : ControllerBase
         db.DomainDnsRecords.Add(record);
         await db.SaveChangesAsync(cancellationToken);
 
+        var publication = await PublishCurrentZoneAsync(domain, domainId, cancellationToken);
         return CreatedAtAction(nameof(List), new { domainId },
-            new DnsRecordResponse(record.Id, record.Name, record.Type, record.Value, record.TtlSeconds, record.CreatedAt));
+            new { record = new DnsRecordResponse(record.Id, record.Name, record.Type, record.Value, record.TtlSeconds, record.CreatedAt), publication });
     }
 
     [HttpDelete("{recordId:guid}")]
@@ -105,7 +106,29 @@ public sealed class DnsRecordsController(AppDbContext db) : ControllerBase
 
         db.DomainDnsRecords.Remove(record);
         await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
+        var publication = await PublishCurrentZoneAsync(domain, domainId, cancellationToken);
+        return Ok(new { deleted = true, publication });
+    }
+
+
+    private async Task<SampleMvcApp.Services.DnsZonePublishResult> PublishCurrentZoneAsync(
+        HostedDomain domain, Guid domainId, CancellationToken cancellationToken)
+    {
+        var records = await db.DomainDnsRecords.AsNoTracking()
+            .Where(x => x.HostedDomainId == domainId)
+            .OrderBy(x => x.Name).ThenBy(x => x.Type)
+            .ToListAsync(cancellationToken);
+
+        var zoneFile = SampleMvcApp.Services.DnsZoneFileRenderer.Render(domain.Name, records);
+        try
+        {
+            return await publisher.PublishAsync(domain.Name, zoneFile, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            logger.LogError(ex, "DNS records were saved for {Domain}, but zone publication failed.", domain.Name);
+            return new SampleMvcApp.Services.DnsZonePublishResult("failed");
+        }
     }
 
     private async Task<HostedDomain?> GetOwnedDomainAsync(Guid domainId, CancellationToken cancellationToken)
