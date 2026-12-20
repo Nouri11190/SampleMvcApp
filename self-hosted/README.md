@@ -39,7 +39,7 @@ docker compose logs --tail=100 web authoritative-dns database stalwart
 
 Check the web health endpoint locally at `http://127.0.0.1:8081/health`. Check database readiness at `http://127.0.0.1:8081/ready`. Check CoreDNS logs and its readiness endpoint from inside the Compose network before considering DNS publication operational.
 
-The initial Corefile at `./dns-config/Corefile` intentionally serves no customer zones. The `./dns-config/zones` directory is shared with CoreDNS. The application publisher can replace it after the database contains domains that pass every publication gate. At present the parent-zone nameserver delegation verifier is not implemented, and no code sets `NameserverDelegationVerifiedAt`; therefore the publication gate remains closed. Do not bypass that gate to make a zone appear.
+The initial Corefile at `./dns-config/Corefile` intentionally serves no customer zones. The `./dns-config/zones` directory is shared with CoreDNS. The application publisher can replace it after the database contains domains that pass every publication gate. The parent-zone nameserver delegation verifier is implemented, but it can only prove delegation when correct parent-authoritative server IPs and expected child nameservers are configured. No such public delegation is currently available for this deployment, so the publication gate remains closed. Do not bypass that gate to make a zone appear.
 
 
 ## Parent-zone delegation verification
@@ -70,7 +70,7 @@ The Compose file publishes mail protocol ports, but published ports alone do not
 - CoreDNS configuration reload and zone answers must be checked in its logs and with external UDP and TCP DNS queries.
 - The publisher currently uses an in-process lock. A single web replica is assumed; multiple web replicas require a cross-process lock or single-writer queue.
 - The default Stalwart web listener on host port 443 and the web app on host port 8081 are not a complete HTTPS reverse-proxy arrangement. Add a hardened TLS reverse proxy and firewall policy before public exposure.
-- No DNSSEC signing, registrar integration, nameserver glue workflow, PTR management, or public delegation verifier is included yet.
+- No DNSSEC signing, registrar integration, nameserver glue workflow, or PTR management is included yet. The delegation verifier is present but is not a registrar integration and has not been validated against a real delegated public domain.
 - Never expose PostgreSQL, the Stalwart bootstrap listener, or management APIs publicly without a deliberate security design.
 
 ## Current status
