@@ -10,6 +10,7 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<DomainDnsVerifier>();
 builder.Services.AddSingleton<CoreDnsCorefileRenderer>();
 builder.Services.AddSingleton<IDnsZonePublisher, FileDnsZonePublisher>();
+builder.Services.AddHostedService<DnsZoneReconciliationService>();
 builder.Services.AddHttpClient<DomainOwnershipVerifier>(client => client.Timeout = TimeSpan.FromSeconds(8));
 builder.Services.AddHttpClient<StalwartHealthService>();
 builder.Services.AddHttpClient<StalwartProvisioningClient>(client => client.Timeout = TimeSpan.FromSeconds(15));
