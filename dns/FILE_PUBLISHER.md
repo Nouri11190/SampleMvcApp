@@ -21,7 +21,7 @@ A domain is included in publication only when all three database conditions are 
 
 The authenticated DNS-record create/delete endpoint reloads the complete approved domain set from PostgreSQL on each change. Suspended, pending, failed, expired, unverified, or deleted domains are therefore omitted from the next reconciliation and their old zone files are withdrawn.
 
-This reconciliation currently runs when a customer creates or deletes a DNS record. A separate lifecycle trigger or scheduled reconciliation is still required to withdraw a zone immediately when a domain's status changes without a DNS-record operation. Do not treat the present integration as a complete lifecycle controller yet.
+The application also runs a database-backed reconciliation service at startup and every two minutes whenever a database connection is configured. It rebuilds the approved set from PostgreSQL, so suspension, expiry, verification loss, or deletion is reflected on the next cycle even if no DNS record is edited. Customer DNS-record create/delete operations also trigger an immediate reconciliation. This is periodic withdrawal, not instantaneous revocation; allow up to one reconciliation interval plus deployment/reload time.
 
 ## Generated CoreDNS configuration
 
