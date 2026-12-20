@@ -65,6 +65,10 @@ jobs:
           ns1 3600 IN A 192.0.2.53
           EOF
 
+          # CoreDNS runs as an unprivileged user. mktemp creates directories
+          # with mode 0700, preventing that user from traversing the bind mount.
+          chmod 755 "$temp_dir" "$temp_dir/zones"
+          chmod 644 "$temp_dir/Corefile" "$temp_dir/zones/example.test.zone"
           docker run --detach --name "$container_name" --network none \
             --mount "type=bind,src=$temp_dir,dst=/etc/coredns,readonly" \
             coredns/coredns:1.12.0 -conf /etc/coredns/Corefile
