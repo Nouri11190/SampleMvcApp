@@ -8,6 +8,7 @@ using SampleMvcApp.Services;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<DomainDnsVerifier>();
+builder.Services.AddSingleton<CoreDnsCorefileRenderer>();
 builder.Services.AddSingleton<IDnsZonePublisher, FileDnsZonePublisher>();
 builder.Services.AddHttpClient<DomainOwnershipVerifier>(client => client.Timeout = TimeSpan.FromSeconds(8));
 builder.Services.AddHttpClient<StalwartHealthService>();
