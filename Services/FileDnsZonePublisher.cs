@@ -69,19 +69,8 @@ public sealed class FileDnsZonePublisher : IDnsZonePublisher
             Directory.CreateDirectory(_publishDirectory);
             var existingFiles = Directory.EnumerateFiles(_publishDirectory, "*.zone", SearchOption.TopDirectoryOnly).ToArray();
             var approvedFileNames = normalized.Keys.Select(domain => domain + ".zone").ToHashSet(StringComparer.Ordinal);
-            var withdrawn = 0;
 
-            foreach (var existingFile in existingFiles)
-            {
-                var fileName = Path.GetFileName(existingFile);
-                if (approvedFileNames.Contains(fileName))
-                    continue;
-
-                // Only remove ordinary files directly in this dedicated publisher directory.
-                File.Delete(existingFile);
-                withdrawn++;
-            }
-
+            // Write every approved zone first. A failed write leaves the old Corefile intact.
             foreach (var entry in normalized)
             {
                 var targetPath = Path.GetFullPath(Path.Combine(_publishDirectory, entry.Key + ".zone"));
@@ -89,12 +78,24 @@ public sealed class FileDnsZonePublisher : IDnsZonePublisher
                 await WriteAtomicallyAsync(targetPath, entry.Value, cancellationToken);
             }
 
+            // Switch CoreDNS to the new approved set before deleting withdrawn zone files.
             if (_corefilePath is not null && corefile is not null)
             {
                 var corefileDirectory = Path.GetDirectoryName(_corefilePath)
                     ?? throw new InvalidOperationException("DNS_COREFILE_PATH must include a directory.");
                 Directory.CreateDirectory(corefileDirectory);
                 await WriteAtomicallyAsync(_corefilePath, corefile, cancellationToken);
+            }
+
+            var withdrawn = 0;
+            foreach (var existingFile in existingFiles)
+            {
+                if (approvedFileNames.Contains(Path.GetFileName(existingFile)))
+                    continue;
+
+                // Only remove ordinary files directly in this dedicated publisher directory.
+                File.Delete(existingFile);
+                withdrawn++;
             }
 
             return new DnsZonePublishResult(
