@@ -57,6 +57,7 @@ namespace SampleMvcApp.Migrations
                 b.Property<string>("ProvisioningError").HasMaxLength(500).HasColumnType("character varying(500)");
                 b.Property<DateTimeOffset?>("OwnershipChallengeExpiresAt").HasColumnType("timestamp with time zone");
                 b.Property<DateTimeOffset?>("OwnershipVerifiedAt").HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("NameserverDelegationVerifiedAt").HasColumnType("timestamp with time zone");
                 b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
                 b.HasKey("Id"); b.HasIndex("CustomerAccountId"); b.HasIndex("Name").IsUnique(); b.ToTable("HostedDomains");
             });
