@@ -40,7 +40,7 @@ For two approved zones, the generated Corefile resembles:
     log
     reload 30s
     auto alpha.example.test beta.example.test {
-        directory /etc/coredns/zones ^(.*)\\.zone$ {1}
+        directory /etc/coredns/zones ^(.*)\.zone$ {1}
         reload 30s
     }
 }
