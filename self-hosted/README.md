@@ -24,6 +24,8 @@ Do not use this stack as a substitute for domain registration or parent-zone del
 
 Create a deployment-specific environment file alongside this Compose file. At minimum set a strong unique `POSTGRES_PASSWORD`. Configure the Auth0 values and owner subject before exposing the management application to anyone. Keep the environment file out of Git and restrict its permissions.
 
+PostgreSQL has a `pg_isready` health check, and the web container waits for the database to become healthy before starting. Database migrations are deliberately opt-in: for a fresh installation, set `APPLY_DATABASE_MIGRATIONS=true` for the first start so the app applies its reviewed EF Core migrations, then set it back to `false` after the migration completes. Keep it false for normal restarts unless you have reviewed and intentionally approved a new migration. The web readiness endpoint reports `not_ready` while migrations remain pending.
+
 The web application uses port 8081 by default. Stalwart's bootstrap wizard is exposed only at `127.0.0.1:8082`; access it locally on the host or through an SSH tunnel. Never publish the bootstrap port to the internet.
 
 ## Start and verify locally
@@ -32,12 +34,12 @@ From this directory on the Linux host:
 
 ```sh
 docker compose config
-docker compose up -d --build
+APPLY_DATABASE_MIGRATIONS=true docker compose up -d --build
 docker compose ps
 docker compose logs --tail=100 web authoritative-dns database stalwart
 ```
 
-Check the web health endpoint locally at `http://127.0.0.1:8081/health`. Check database readiness at `http://127.0.0.1:8081/ready`. Check CoreDNS logs and its readiness endpoint from inside the Compose network before considering DNS publication operational.
+After the first migration-enabled start completes, change `APPLY_DATABASE_MIGRATIONS=false` in the environment file and recreate the web container. Check the web health endpoint locally at `http://127.0.0.1:8081/health`. Check database readiness at `http://127.0.0.1:8081/ready`; it must report `ready`, `connected`, and `current`. Check CoreDNS logs and its readiness endpoint from inside the Compose network before considering DNS publication operational.
 
 The initial Corefile at `./dns-config/Corefile` intentionally serves no customer zones. The `./dns-config/zones` directory is shared with CoreDNS. The application publisher can replace it after the database contains domains that pass every publication gate. The parent-zone nameserver delegation verifier is implemented, but it can only prove delegation when correct parent-authoritative server IPs and expected child nameservers are configured. No such public delegation is currently available for this deployment, so the publication gate remains closed. Do not bypass that gate to make a zone appear.
 
