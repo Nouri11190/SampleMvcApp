@@ -50,7 +50,7 @@ public sealed class CoreDnsCorefileRenderer
             throw new ArgumentException("Every authoritative zone must be a valid DNS domain name.", nameof(zone));
 
         var trimmed = zone.Trim();
-        var normalized = (trimmed.EndsWith('.', StringComparison.Ordinal) ? trimmed[..^1] : trimmed).ToLowerInvariant();
+        var normalized = (trimmed.EndsWith(".", StringComparison.Ordinal) ? trimmed[..^1] : trimmed).ToLowerInvariant();
         if (normalized.Length is 0 or > 253 ||
             !normalized.Split('.').All(label => LabelPattern.IsMatch(label)))
             throw new ArgumentException($"Invalid authoritative DNS zone: '{zone}'.", nameof(zone));
