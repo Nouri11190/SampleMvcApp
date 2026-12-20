@@ -10,4 +10,4 @@ services:
       - "18080:8080/tcp"
     volumes:
       - ./Corefile:/etc/coredns/Corefile:ro
-      - ./db.lab.test:/etc/coredns/db.lab.test:ro
+      - ./zones:/etc/coredns/zones:ro
