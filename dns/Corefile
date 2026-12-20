@@ -1,6 +1,7 @@
 lab.test:53 {
     errors
     log
+    reload 30s
     auto lab.test {
         directory /etc/coredns/zones ^(.*)\.zone$ {1}
         reload 30s
