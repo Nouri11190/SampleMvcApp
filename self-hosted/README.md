@@ -50,14 +50,26 @@ The portal's root-domain A-record check uses `EXPECTED_DOMAIN_IPV4`. Set it to t
 
 The application now has a fail-closed parent delegation verifier. It sends non-recursive DNS NS queries directly to the configured parent-authoritative server IPs and compares the referral NS set with the exact configured authoritative nameserver set. It does not use a recursive resolver's cached NS answer as delegation proof.
 
-Configure these two values only when you know the authoritative parent servers for the domain's actual parent zone:
+Prefer `DNS_DELEGATION_PROFILES_JSON` when domains may belong to different parent zones. It is a JSON object keyed by each exact normalized child domain. Every domain must have its own parent server IP list and expected child NS list. Example only (the documentation IPs below are reserved and must be replaced with real values):
 
-- `DNS_DELEGATION_PARENT_SERVER_IPS`: comma-separated IP addresses of authoritative servers for the parent zone (not the child's nameserver IPs and not a recursive resolver).
-- `AUTHORITATIVE_NAMESERVERS`: comma-separated expected child nameserver hostnames, such as the real nameserver hostnames assigned to your deployment.
+```json
+{
+  "alpha.example.com": {
+    "parentServerIps": ["192.0.2.10", "192.0.2.11"],
+    "expectedNameservers": ["ns1.alpha.example.com", "ns2.alpha.example.com"]
+  },
+  "beta.example.org": {
+    "parentServerIps": ["198.51.100.10"],
+    "expectedNameservers": ["ns1.beta.example.org", "ns2.beta.example.org"]
+  }
+}
+```
 
-All configured parent server IPs must answer and agree on the exact NS set. Missing configuration, timeout, malformed response, missing/extra nameserver, or disagreement leaves verification false. The background verifier checks ownership-verified domains every ten minutes, refreshes successful proof timestamps, and clears the timestamp when a check fails. DNS zone publication continues to require that timestamp.
+The verifier selects an exact domain key only; it does not guess a parent zone or reuse a neighbouring domain's profile. A missing, malformed, or incomplete profile fails closed. The older `DNS_DELEGATION_PARENT_SERVER_IPS` and `AUTHORITATIVE_NAMESERVERS` settings remain as a compatibility fallback for a single-parent-zone deployment only; do not use that fallback for domains under different parent zones.
 
-**Scope limitation:** these two settings currently describe one parent-zone server set and one expected nameserver set for the deployment. Do not use this configuration for domains under different parent zones unless the verifier is extended to select parent server sets per domain. Parent server IPs must be independently obtained from the actual parent registry/authoritative infrastructure; do not guess them. Glue records and child nameserver host A/AAAA records must also be arranged with the registrar/registry where required.
+Parent server IPs must be independently obtained from the actual parent registry/authoritative infrastructure; do not guess them. They must be parent authoritative servers, not the child's nameserver IPs and not a recursive resolver. All configured parent servers must answer and agree on the exact NS set. Glue records and child nameserver host A/AAAA records must also be arranged with the registrar/registry where required.
+
+Missing configuration, timeout, malformed response, missing/extra nameserver, or disagreement leaves verification false. The background verifier checks ownership-verified domains every ten minutes, refreshes successful proof timestamps, and clears the timestamp when a check fails. DNS zone publication continues to require that timestamp.
 
 This code is a verification foundation, not a registrar integration. It does not create parent delegation, configure glue, register a domain, or prove public DNS service availability. A successful delegation query alone does not prove that our own nameservers are reachable or correctly serving the zone.
 
