@@ -8,7 +8,7 @@ All routes require an authenticated customer session and are scoped to domains o
 
 - `GET /api/dns/zones/{domainId}/records` — list the zone's records.
 - `POST /api/dns/zones/{domainId}/records` — add a record.
-- `DELETE /api/dns/zones/{domainId}/records/{recordId}` — remove a record.
+- `DELETE /api/dns/zones/{domainId}/records/{recordId}` — remove a record.\n- `GET /api/dns/zones/{domainId}/records/zone-file` — download a BIND-format zone-file template for the owned domain.
 
 POST and DELETE require the ASP.NET antiforgery token. Send JSON for POST:
 
@@ -29,4 +29,4 @@ Migration `20261220030000_AddDomainDnsRecords` creates the `DomainDnsRecords` ta
 
 ## Current limitation
 
-These records are persisted and validated by the application, but this stage does not yet publish them to the CoreDNS zone file. The next stage must add a safe zone-file generation/reload path and tests before these records can answer live DNS queries. The local `lab.test` zone remains a fixed isolated demonstration.
+The zone-file endpoint renders the stored records as a BIND-format template with SOA and NS scaffolding. It is an authenticated export only: it does not write to, reload, or publish a CoreDNS server. The generated `ns1.<domain>` nameserver is a placeholder and requires real nameserver hosting, address/glue records, reachable UDP/TCP port 53, and parent-zone delegation before public DNS can work. The local `lab.test` zone remains a fixed isolated demonstration. The next stage is a separately secured publisher/reload mechanism and automated zone validation.
