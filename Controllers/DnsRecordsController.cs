@@ -112,21 +112,40 @@ public sealed class DnsRecordsController(AppDbContext db, SampleMvcApp.Services.
 
 
     private async Task<SampleMvcApp.Services.DnsZonePublishResult> PublishCurrentZoneAsync(
-        HostedDomain domain, Guid domainId, CancellationToken cancellationToken)
+        HostedDomain changedDomain, Guid domainId, CancellationToken cancellationToken)
     {
+        // Rebuild the complete approved set from PostgreSQL on every change.
+        // Ownership verification alone is insufficient: a domain must also
+        // be Active and have verified DNS status before becoming authoritative.
+        var approvedDomains = await db.HostedDomains.AsNoTracking()
+            .Where(x => x.OwnershipVerifiedAt != null &&
+                        x.Status == DomainStatus.Active &&
+                        x.DnsStatus == DnsVerificationStatus.Verified)
+            .OrderBy(x => x.Name)
+            .ToListAsync(cancellationToken);
+
+        var approvedIds = approvedDomains.Select(x => x.Id).ToArray();
         var records = await db.DomainDnsRecords.AsNoTracking()
-            .Where(x => x.HostedDomainId == domainId)
+            .Where(x => approvedIds.Contains(x.HostedDomainId))
             .OrderBy(x => x.Name).ThenBy(x => x.Type)
             .ToListAsync(cancellationToken);
 
-        var zoneFile = SampleMvcApp.Services.DnsZoneFileRenderer.Render(domain.Name, records);
+        var zones = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var approvedDomain in approvedDomains)
+        {
+            var domainRecords = records.Where(x => x.HostedDomainId == approvedDomain.Id).ToArray();
+            zones.Add(approvedDomain.Name,
+                SampleMvcApp.Services.DnsZoneFileRenderer.Render(approvedDomain.Name, domainRecords));
+        }
+
         try
         {
-            return await publisher.PublishAsync(domain.Name, zoneFile, cancellationToken);
+            return await publisher.ReconcileAsync(zones, cancellationToken);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            logger.LogError(ex, "DNS records were saved for {Domain}, but zone publication failed.", domain.Name);
+            logger.LogError(ex,
+                "DNS publication reconciliation after a record change for {Domain} failed.", changedDomain.Name);
             return new SampleMvcApp.Services.DnsZonePublishResult("failed");
         }
     }
