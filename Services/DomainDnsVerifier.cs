@@ -5,18 +5,20 @@ namespace SampleMvcApp.Services;
 
 public sealed class DomainDnsVerifier(IConfiguration configuration)
 {
-    public const string DefaultRenderIpv4 = "216.24.57.1";
-    private readonly IPAddress expectedAddress =
-        IPAddress.TryParse(configuration["RENDER_APEX_IPV4"], out var configured) &&
+    private readonly IPAddress? expectedAddress =
+        IPAddress.TryParse(configuration["EXPECTED_DOMAIN_IPV4"], out var configured) &&
         configured.AddressFamily == AddressFamily.InterNetwork
             ? configured
-            : IPAddress.Parse(DefaultRenderIpv4);
+            : null;
 
-    public string ExpectedAddress => expectedAddress.ToString();
+    public string ExpectedAddress => expectedAddress?.ToString() ?? "not configured";
 
     public async Task<DomainDnsVerificationResult> VerifyAsync(
         string domain, CancellationToken cancellationToken = default)
     {
+        if (expectedAddress is null)
+            return new DomainDnsVerificationResult(false, Array.Empty<string>(), ExpectedAddress);
+
         try
         {
             var addresses = await Dns.GetHostAddressesAsync(domain, cancellationToken);
