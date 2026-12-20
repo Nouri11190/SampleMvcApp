@@ -26,6 +26,8 @@ services:
       DATABASE_URL: Host=database;Port=5432;Database=${POSTGRES_DB:-samplemvcapp};Username=${POSTGRES_USER:-samplemvcapp};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}
       DNS_ZONE_PUBLISH_DIRECTORY: /var/lib/samplemvcapp/dns/zones
       DNS_COREFILE_PATH: /var/lib/samplemvcapp/dns/Corefile
+      DNS_DELEGATION_PARENT_SERVER_IPS: ${DNS_DELEGATION_PARENT_SERVER_IPS:-}
+      AUTHORITATIVE_NAMESERVERS: ${AUTHORITATIVE_NAMESERVERS:-}
       AUTH0_DOMAIN: ${AUTH0_DOMAIN:-}
       AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID:-}
       AUTH0_CLIENT_SECRET: ${AUTH0_CLIENT_SECRET:-}
