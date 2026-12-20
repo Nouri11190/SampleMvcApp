@@ -14,15 +14,23 @@ Set `DNS_ZONE_PUBLISH_DIRECTORY` only when the application is running in a trust
 
 Do not point this setting at an application directory, repository checkout, or arbitrary shared folder. Use a dedicated zone directory with restrictive filesystem permissions.
 
+## CoreDNS test environment
+
+The Compose setup mounts `dns/zones` read-only at `/etc/coredns/zones`. CoreDNS uses the `auto` plugin for the reserved test zone `lab.test`, scans the directory every 30 seconds, and reloads the zone when its SOA serial changes. The expected filename is `lab.test.zone`.
+
+To test locally, place an updated `lab.test.zone` in that directory with a higher SOA serial, start the Compose service, and query its mapped test port (1053/UDP or TCP). This demonstrates zone-file reload without exposing the standard public DNS port.
+
+This initial CoreDNS configuration serves only `lab.test`. Before serving arbitrary customer-owned domains, the self-hosted deployment must generate and validate an authoritative Corefile zone block for each approved domain (or adopt a DNS backend designed for dynamic multi-tenant zones). The current test configuration does not automatically make every `<domain>.zone` file authoritative.
+
 ## Important operational boundary
 
-This component only writes a zone file. It does not open DNS ports, change parent-zone delegation, configure glue records, reload CoreDNS, provide DNSSEC, or make a domain globally resolvable. The DNS host must be configured separately to load the published zone files. The current Render web service does not share a filesystem with the CoreDNS container, so this publisher must remain disabled on Render.
+This component only writes a zone file. It does not open DNS ports, change parent-zone delegation, configure glue records, provide DNSSEC, or make a domain globally resolvable. The DNS host must be configured separately to load the published zone files. The current Render web service does not share a filesystem with the CoreDNS container, so this publisher must remain disabled on Render.
 
-For a future self-hosted deployment, mount the same dedicated directory read-only into CoreDNS and configure a zone stanza for each managed zone (or generate the Corefile through a separately reviewed deployment process). Confirm the CoreDNS file plugin reload behavior for the chosen version before relying on automatic updates.
+For a future self-hosted deployment, mount the same dedicated directory read-only into CoreDNS and configure each managed zone explicitly. Confirm zone loading and SOA serial changes before relying on automatic updates. The CoreDNS test service maps port 1053 on the host; public authoritative service requires a separately hosted machine reachable on both UDP and TCP port 53, plus parent-zone delegation and glue where required.
 
 ## Application integration
 
-When a DNS record is created or deleted through the authenticated customer API, the application now renders the updated zone from PostgreSQL and calls the publisher. The API response includes a `publication` status:
+When a DNS record is created or deleted through the authenticated customer API, the application renders the updated zone from PostgreSQL and calls the publisher. The API response includes a `publication` status:
 
 - `disabled`: record is saved, but no publishing directory is configured;
 - `published`: the zone file was atomically replaced in the configured directory;
