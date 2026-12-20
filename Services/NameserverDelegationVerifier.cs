@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 
 namespace SampleMvcApp.Services;
 
@@ -61,7 +62,7 @@ public sealed class UdpDnsParentDelegationLookup : IDnsParentDelegationLookup
         using var stream = new MemoryStream();
         Span<byte> header = stackalloc byte[12];
         BinaryPrimitives.WriteUInt16BigEndian(header, id);
-        BinaryPrimitives.WriteUInt16BigEndian(header[2..], 0); // RD=0: ask the parent directly
+        BinaryPrimitives.WriteUInt16BigEndian(header[2..], 0);
         BinaryPrimitives.WriteUInt16BigEndian(header[4..], 1);
         stream.Write(header);
         foreach (var label in labels)
@@ -73,8 +74,8 @@ public sealed class UdpDnsParentDelegationLookup : IDnsParentDelegationLookup
         }
         stream.WriteByte(0);
         Span<byte> qtype = stackalloc byte[4];
-        BinaryPrimitives.WriteUInt16BigEndian(qtype, 2); // NS
-        BinaryPrimitives.WriteUInt16BigEndian(qtype[2..], 1); // IN
+        BinaryPrimitives.WriteUInt16BigEndian(qtype, 2);
+        BinaryPrimitives.WriteUInt16BigEndian(qtype[2..], 1);
         stream.Write(qtype);
         return stream.ToArray();
     }
@@ -88,11 +89,7 @@ public sealed class UdpDnsParentDelegationLookup : IDnsParentDelegationLookup
         var answers = BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(6));
         var authorities = BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(8));
         var offset = 12;
-        for (var i = 0; i < questions; i++)
-        {
-            _ = ReadName(packet, ref offset);
-            offset = checked(offset + 4);
-        }
+        for (var i = 0; i < questions; i++) { _ = ReadName(packet, ref offset); offset = checked(offset + 4); }
         for (var i = 0; i < answers; i++) SkipRecord(packet, ref offset);
         var expectedOwner = domain.TrimEnd('.').ToLowerInvariant();
         var nameservers = new HashSet<string>(StringComparer.Ordinal);
@@ -107,8 +104,7 @@ public sealed class UdpDnsParentDelegationLookup : IDnsParentDelegationLookup
             if (type == 2 && string.Equals(owner, expectedOwner, StringComparison.Ordinal))
             {
                 var rdataOffset = offset;
-                var target = ReadName(packet, ref rdataOffset);
-                nameservers.Add(target.TrimEnd('.').ToLowerInvariant());
+                nameservers.Add(ReadName(packet, ref rdataOffset).TrimEnd('.').ToLowerInvariant());
             }
             offset += length;
         }
@@ -161,32 +157,84 @@ public sealed class UdpDnsParentDelegationLookup : IDnsParentDelegationLookup
     }
 }
 
-/// <summary>Fail-closed comparison against explicitly configured parent servers and expected NS names.</summary>
+/// <summary>
+/// Verifies parent delegation using an exact per-domain profile. The legacy
+/// single-profile variables are retained only as a fallback for one-zone setups.
+/// </summary>
 public sealed class NameserverDelegationVerifier(
     IConfiguration configuration, IDnsParentDelegationLookup lookup)
 {
     public async Task<bool> VerifyAsync(string domain, CancellationToken cancellationToken = default)
     {
         if (!TryNormalizeDomain(domain, out var normalized)) return false;
-        var parentIps = ParseIps(configuration["DNS_DELEGATION_PARENT_SERVER_IPS"]);
-        var expected = ParseNames(configuration["AUTHORITATIVE_NAMESERVERS"]);
-        if (parentIps.Count == 0 || expected.Count == 0) return false;
-
+        if (!TryGetProfile(normalized, out var parentIps, out var expected)) return false;
         var actual = await lookup.QueryNameserversAsync(normalized, parentIps, cancellationToken);
         return actual is not null && expected.SetEquals(actual);
     }
 
-    private static IReadOnlyList<IPAddress> ParseIps(string? value) =>
-        (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(x => IPAddress.TryParse(x, out var ip) ? ip : null)
-            .Where(x => x is not null).Cast<IPAddress>().Distinct().ToArray();
+    private bool TryGetProfile(string domain, out IReadOnlyList<IPAddress> parentIps, out IReadOnlySet<string> expected)
+    {
+        parentIps = Array.Empty<IPAddress>();
+        expected = new HashSet<string>(StringComparer.Ordinal);
+        var json = configuration["DNS_DELEGATION_PROFILES_JSON"];
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(json);
+                if (document.RootElement.ValueKind != JsonValueKind.Object) return false;
+                JsonElement profile = default;
+                var found = false;
+                foreach (var property in document.RootElement.EnumerateObject())
+                {
+                    if (!TryNormalizeDomain(property.Name, out var key)) return false;
+                    if (found && string.Equals(key, domain, StringComparison.Ordinal)) return false;
+                    if (string.Equals(key, domain, StringComparison.Ordinal))
+                    {
+                        profile = property.Value;
+                        found = true;
+                    }
+                }
+                if (!found || profile.ValueKind != JsonValueKind.Object ||
+                    !profile.TryGetProperty("parentServerIps", out var ips) || ips.ValueKind != JsonValueKind.Array ||
+                    !profile.TryGetProperty("expectedNameservers", out var names) || names.ValueKind != JsonValueKind.Array)
+                    return false;
+                var parsedIps = new List<IPAddress>();
+                foreach (var item in ips.EnumerateArray())
+                    if (item.ValueKind != JsonValueKind.String || !IPAddress.TryParse(item.GetString(), out var ip)) return false;
+                    else parsedIps.Add(ip);
+                var parsedNames = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var item in names.EnumerateArray())
+                    if (item.ValueKind != JsonValueKind.String || !TryNormalizeDomain(item.GetString() ?? "", out var ns)) return false;
+                    else parsedNames.Add(ns);
+                if (parsedIps.Count == 0 || parsedNames.Count == 0) return false;
+                parentIps = parsedIps.Distinct().ToArray();
+                expected = parsedNames;
+                return true;
+            }
+            catch (JsonException) { return false; }
+        }
 
-    private static IReadOnlySet<string> ParseNames(string? value) =>
-        (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(x => x.TrimEnd('.').ToLowerInvariant())
-            .Where(x => x.Length > 0).ToHashSet(StringComparer.Ordinal);
+        // Backward-compatible single-profile mode; do not use for mixed parent zones.
+        var legacyIps = (configuration["DNS_DELEGATION_PARENT_SERVER_IPS"] ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var legacyNames = (configuration["AUTHORITATIVE_NAMESERVERS"] ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var addresses = new List<IPAddress>();
+        foreach (var value in legacyIps)
+            if (!IPAddress.TryParse(value, out var ip)) return false;
+            else addresses.Add(ip);
+        var normalizedNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var value in legacyNames)
+            if (!TryNormalizeDomain(value, out var ns)) return false;
+            else normalizedNames.Add(ns);
+        if (addresses.Count == 0 || normalizedNames.Count == 0) return false;
+        parentIps = addresses.Distinct().ToArray();
+        expected = normalizedNames;
+        return true;
+    }
 
-    private static bool TryNormalizeDomain(string domain, out string normalized)
+    private static bool TryNormalizeDomain(string? domain, out string normalized)
     {
         normalized = "";
         if (string.IsNullOrWhiteSpace(domain)) return false;
