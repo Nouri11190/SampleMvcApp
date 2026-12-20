@@ -6,13 +6,13 @@ This directory brings the SampleMvcApp management application, PostgreSQL, CoreD
 
 ## What shares data
 
-- The web container writes approved zone files and the generated CoreDNS Corefile to the shared `./zones` directory and `./Corefile`.
+- The web container writes approved zone files and the generated CoreDNS Corefile inside the shared `./dns-config` directory.
 - CoreDNS mounts those same paths read-only and serves DNS on host TCP/UDP port 53.
 - PostgreSQL stores application accounts, domains, and DNS records in a persistent named volume.
 - Stalwart stores its configuration and mail data in persistent named volumes.
 - The application and Stalwart communicate on the private Compose network. Stalwart's setup listener is bound to host loopback only.
 
-The app's publisher is configured only inside this self-hosted Compose definition. Do not copy these publisher settings to the existing Render service: Render does not share this deployment's filesystem with CoreDNS.
+The app's publisher is configured only inside this self-hosted Compose definition. Both containers mount the whole DNS state directory (rather than a single bind-mounted file), so the publisher's atomic file replacements remain visible to CoreDNS. Do not copy these publisher settings to the existing Render service: Render does not share this deployment's filesystem with CoreDNS.
 
 ## Before starting
 
@@ -39,7 +39,7 @@ docker compose logs --tail=100 web authoritative-dns database stalwart
 
 Check the web health endpoint locally at `http://127.0.0.1:8081/health`. Check database readiness at `http://127.0.0.1:8081/ready`. Check CoreDNS logs and its readiness endpoint from inside the Compose network before considering DNS publication operational.
 
-The initial Corefile intentionally serves no customer zones. The application publisher can replace it after the database contains domains that pass every publication gate. At present the parent-zone nameserver delegation verifier is not implemented, and no code sets `NameserverDelegationVerifiedAt`; therefore the publication gate remains closed. Do not bypass that gate to make a zone appear.
+The initial Corefile at `./dns-config/Corefile` intentionally serves no customer zones. The `./dns-config/zones` directory is shared with CoreDNS. The application publisher can replace it after the database contains domains that pass every publication gate. At present the parent-zone nameserver delegation verifier is not implemented, and no code sets `NameserverDelegationVerifiedAt`; therefore the publication gate remains closed. Do not bypass that gate to make a zone appear.
 
 ## Stalwart bootstrap
 
