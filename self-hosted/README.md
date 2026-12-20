@@ -94,3 +94,10 @@ The Compose file publishes mail protocol ports, but published ports alone do not
 ## Current status
 
 This directory is version-controlled deployment groundwork only. No Linux host, public IP, registered domain, nameserver delegation, or external mail delivery has been verified. The current Render service remains unchanged and is not part of this stack.
+
+
+## PostgreSQL version and migration safety
+
+The self-hosted Compose database uses the PostgreSQL 18 official image to match the major version of the existing Render PostgreSQL instance. PostgreSQL 18's official image uses the version-specific data directory `/var/lib/postgresql/18/docker` and declares `/var/lib/postgresql` as its volume, so the named volume is mounted at that parent directory. Do not change this mount back to `/var/lib/postgresql/data` for PostgreSQL 18.
+
+Matching major versions avoids an unnecessary major-version upgrade during the initial move, but it does not make the Render database volume directly reusable. When migration is approved, take a verified logical backup from Render and restore it into the self-hosted PostgreSQL 18 instance; validate row counts, schema/migrations, application readiness, and a separate recoverable backup before switching application traffic. Keep Render running and unchanged until the restored copy is verified. Never copy a live PostgreSQL data directory between providers or major versions as a substitute for a database backup/restore.
