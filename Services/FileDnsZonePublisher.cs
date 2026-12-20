@@ -5,19 +5,21 @@ namespace SampleMvcApp.Services;
 
 public interface IDnsZonePublisher
 {
-    Task<DnsZonePublishResult> PublishAsync(string domain, string zoneFile, CancellationToken cancellationToken = default);
+    Task<DnsZonePublishResult> ReconcileAsync(
+        IReadOnlyDictionary<string, string> approvedZones,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record DnsZonePublishResult(
     string Status,
-    string? PublishedFile = null,
+    int PublishedZoneCount = 0,
+    int WithdrawnZoneCount = 0,
     string? CorefileStatus = null);
 
 /// <summary>
-/// Publishes zone files into a dedicated directory. When DNS_COREFILE_PATH is
-/// configured, it also regenerates the CoreDNS auto-zone list from the zone
-/// files in that directory. Only files in this dedicated directory are treated
-/// as approved/published zones.
+/// Reconciles a dedicated DNS directory to the database-approved zone set.
+/// Every reconciliation writes current approved zones, withdraws stale zone
+/// files, then atomically replaces the CoreDNS configuration.
 /// </summary>
 public sealed class FileDnsZonePublisher : IDnsZonePublisher
 {
@@ -42,42 +44,64 @@ public sealed class FileDnsZonePublisher : IDnsZonePublisher
             _corefilePath = Path.GetFullPath(configuredCorefile);
     }
 
-    public async Task<DnsZonePublishResult> PublishAsync(
-        string domain, string zoneFile, CancellationToken cancellationToken = default)
+    public async Task<DnsZonePublishResult> ReconcileAsync(
+        IReadOnlyDictionary<string, string> approvedZones,
+        CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(approvedZones);
         if (_publishDirectory is null)
             return new DnsZonePublishResult("disabled", CorefileStatus: "disabled");
 
-        var normalizedDomain = NormalizeDomain(domain);
-        ArgumentNullException.ThrowIfNull(zoneFile);
+        var normalized = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in approvedZones)
+        {
+            var domain = NormalizeDomain(entry.Key);
+            if (!normalized.TryAdd(domain, entry.Value ?? throw new ArgumentException("Zone content cannot be null.", nameof(approvedZones))))
+                throw new ArgumentException("The approved zone list contains duplicate domains.", nameof(approvedZones));
+        }
+
+        // Render before touching disk, so invalid input cannot partially alter publication.
+        var corefile = _corefilePath is null ? null : _corefileRenderer.Render(normalized.Keys);
 
         await PublishLock.WaitAsync(cancellationToken);
         try
         {
             Directory.CreateDirectory(_publishDirectory);
-            var targetPath = Path.GetFullPath(Path.Combine(_publishDirectory, normalizedDomain + ".zone"));
-            EnsureChildPath(_publishDirectory, targetPath);
+            var existingFiles = Directory.EnumerateFiles(_publishDirectory, "*.zone", SearchOption.TopDirectoryOnly).ToArray();
+            var approvedFileNames = normalized.Keys.Select(domain => domain + ".zone").ToHashSet(StringComparer.Ordinal);
+            var withdrawn = 0;
 
-            await WriteAtomicallyAsync(targetPath, zoneFile, cancellationToken);
+            foreach (var existingFile in existingFiles)
+            {
+                var fileName = Path.GetFileName(existingFile);
+                if (approvedFileNames.Contains(fileName))
+                    continue;
 
-            if (_corefilePath is null)
-                return new DnsZonePublishResult("published", targetPath, "not_configured");
+                // Only remove ordinary files directly in this dedicated publisher directory.
+                File.Delete(existingFile);
+                withdrawn++;
+            }
 
-            var approvedZones = Directory.EnumerateFiles(_publishDirectory, "*.zone", SearchOption.TopDirectoryOnly)
-                .Select(Path.GetFileNameWithoutExtension)
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Select(name => NormalizeDomain(name!))
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToArray();
+            foreach (var entry in normalized)
+            {
+                var targetPath = Path.GetFullPath(Path.Combine(_publishDirectory, entry.Key + ".zone"));
+                EnsureChildPath(_publishDirectory, targetPath);
+                await WriteAtomicallyAsync(targetPath, entry.Value, cancellationToken);
+            }
 
-            var corefile = _corefileRenderer.Render(approvedZones);
-            var corefileDirectory = Path.GetDirectoryName(_corefilePath)
-                ?? throw new InvalidOperationException("DNS_COREFILE_PATH must include a directory.");
-            Directory.CreateDirectory(corefileDirectory);
-            await WriteAtomicallyAsync(_corefilePath, corefile, cancellationToken);
+            if (_corefilePath is not null && corefile is not null)
+            {
+                var corefileDirectory = Path.GetDirectoryName(_corefilePath)
+                    ?? throw new InvalidOperationException("DNS_COREFILE_PATH must include a directory.");
+                Directory.CreateDirectory(corefileDirectory);
+                await WriteAtomicallyAsync(_corefilePath, corefile, cancellationToken);
+            }
 
-            return new DnsZonePublishResult("published", targetPath, "published");
+            return new DnsZonePublishResult(
+                "published",
+                normalized.Count,
+                withdrawn,
+                _corefilePath is null ? "not_configured" : "published");
         }
         finally
         {
