@@ -50,7 +50,11 @@ public sealed class PortalService(AppDbContext db, StalwartProvisioningClient? s
         if (!domain.OwnershipVerifiedAt.HasValue)
             throw new InvalidOperationException("Verify domain ownership with the TXT challenge before provisioning.");
         if (!string.IsNullOrWhiteSpace(domain.StalwartDomainId))
-            return StalwartProvisioningResult.Success("This domain is already registered on Stalwart.", domain.StalwartDomainId);
+        {
+            domain.Status = DomainStatus.Active;
+            await db.SaveChangesAsync();
+            return StalwartProvisioningResult.Success("This domain is already registered on Stalwart and is marked active. DNS publication still requires verified DNS and parent delegation.", domain.StalwartDomainId);
+        }
 
         domain.Status = DomainStatus.Provisioning;
         domain.ProvisioningError = null;
@@ -60,7 +64,7 @@ public sealed class PortalService(AppDbContext db, StalwartProvisioningClient? s
         if (result.Succeeded && !string.IsNullOrWhiteSpace(result.RemoteId))
         {
             domain.StalwartDomainId = result.RemoteId;
-            domain.Status = DomainStatus.Verified;
+            domain.Status = DomainStatus.Active;
             domain.ProvisioningError = null;
         }
         else
