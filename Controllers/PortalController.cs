@@ -130,8 +130,8 @@ public sealed class PortalController(IConfiguration configuration, IServiceProvi
             var result = await dnsVerifier.VerifyAsync(domain.Name, HttpContext.RequestAborted);
             await Portal.UpdateDomainDnsStatusAsync(User, domainId, result.IsVerified ? DnsVerificationStatus.Verified : DnsVerificationStatus.Failed);
             TempData[result.IsVerified ? "Notice" : "Error"] = result.IsVerified
-                ? $"DNS A-record check passed: {domain.Name} resolves to Render's expected IPv4 address {result.ExpectedIpv4Address}. This is separate from domain ownership and email delivery."
-                : $"DNS check did not find Render's expected IPv4 address {result.ExpectedIpv4Address} for {domain.Name}. Current IPv4 answers: {(result.ResolvedIpv4Addresses.Count == 0 ? "none" : string.Join(", ", result.ResolvedIpv4Addresses))}.";
+                ? $"DNS A-record check passed: {domain.Name} resolves to the configured expected IPv4 address {result.ExpectedIpv4Address}. This is separate from domain ownership and email delivery."
+                : $"DNS check did not find the configured expected IPv4 address {result.ExpectedIpv4Address} for {domain.Name}. Current IPv4 answers: {(result.ResolvedIpv4Addresses.Count == 0 ? "none" : string.Join(", ", result.ResolvedIpv4Addresses))}.";
         }
         catch (InvalidOperationException ex) { TempData["Error"] = ex.Message; }
         catch (Exception ex) when (ex is NpgsqlException or DbUpdateException)
