@@ -41,6 +41,22 @@ Check the web health endpoint locally at `http://127.0.0.1:8081/health`. Check d
 
 The initial Corefile at `./dns-config/Corefile` intentionally serves no customer zones. The `./dns-config/zones` directory is shared with CoreDNS. The application publisher can replace it after the database contains domains that pass every publication gate. At present the parent-zone nameserver delegation verifier is not implemented, and no code sets `NameserverDelegationVerifiedAt`; therefore the publication gate remains closed. Do not bypass that gate to make a zone appear.
 
+
+## Parent-zone delegation verification
+
+The application now has a fail-closed parent delegation verifier. It sends non-recursive DNS NS queries directly to the configured parent-authoritative server IPs and compares the referral NS set with the exact configured authoritative nameserver set. It does not use a recursive resolver's cached NS answer as delegation proof.
+
+Configure these two values only when you know the authoritative parent servers for the domain's actual parent zone:
+
+- `DNS_DELEGATION_PARENT_SERVER_IPS`: comma-separated IP addresses of authoritative servers for the parent zone (not the child's nameserver IPs and not a recursive resolver).
+- `AUTHORITATIVE_NAMESERVERS`: comma-separated expected child nameserver hostnames, such as the real nameserver hostnames assigned to your deployment.
+
+All configured parent server IPs must answer and agree on the exact NS set. Missing configuration, timeout, malformed response, missing/extra nameserver, or disagreement leaves verification false. The background verifier checks ownership-verified domains every ten minutes, refreshes successful proof timestamps, and clears the timestamp when a check fails. DNS zone publication continues to require that timestamp.
+
+**Scope limitation:** these two settings currently describe one parent-zone server set and one expected nameserver set for the deployment. Do not use this configuration for domains under different parent zones unless the verifier is extended to select parent server sets per domain. Parent server IPs must be independently obtained from the actual parent registry/authoritative infrastructure; do not guess them. Glue records and child nameserver host A/AAAA records must also be arranged with the registrar/registry where required.
+
+This code is a verification foundation, not a registrar integration. It does not create parent delegation, configure glue, register a domain, or prove public DNS service availability. A successful delegation query alone does not prove that our own nameservers are reachable or correctly serving the zone.
+
 ## Stalwart bootstrap
 
 Stalwart starts independently and retains its configuration and mail data in named volumes. Follow the official Stalwart bootstrap process through the loopback-only setup listener. Configure a real hostname and a mail domain you control. Do not enable application-side Stalwart provisioning until the server is configured and its management API is secured and tested.
