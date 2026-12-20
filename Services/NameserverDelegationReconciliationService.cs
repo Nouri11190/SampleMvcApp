@@ -38,14 +38,21 @@ public sealed class NameserverDelegationReconciliationService(
         foreach (var domain in domains)
         {
             var verified = await verifier.VerifyAsync(domain.Name, cancellationToken);
-            var nextValue = verified ? DateTimeOffset.UtcNow : (DateTimeOffset?)null;
-            if (domain.NameserverDelegationVerifiedAt == null && nextValue == null) continue;
-            if (domain.NameserverDelegationVerifiedAt != null && nextValue != null) continue;
+            var wasVerified = domain.NameserverDelegationVerifiedAt != null;
+            if (verified)
+            {
+                // Refresh proof on every successful parent query; never keep an old proof indefinitely.
+                domain.NameserverDelegationVerifiedAt = DateTimeOffset.UtcNow;
+            }
+            else
+            {
+                domain.NameserverDelegationVerifiedAt = null;
+            }
 
-            domain.NameserverDelegationVerifiedAt = nextValue;
-            logger.LogInformation(
-                "Parent nameserver delegation for {Domain} changed to {DelegationStatus}.",
-                domain.Name, verified ? "verified" : "unverified");
+            if (wasVerified != verified)
+                logger.LogInformation(
+                    "Parent nameserver delegation for {Domain} changed to {DelegationStatus}.",
+                    domain.Name, verified ? "verified" : "unverified");
         }
 
         await db.SaveChangesAsync(cancellationToken);
