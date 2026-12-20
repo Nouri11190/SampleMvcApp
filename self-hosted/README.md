@@ -101,3 +101,55 @@ This directory is version-controlled deployment groundwork only. No Linux host, 
 The self-hosted Compose database uses the PostgreSQL 18 official image to match the major version of the existing Render PostgreSQL instance. PostgreSQL 18's official image uses the version-specific data directory `/var/lib/postgresql/18/docker` and declares `/var/lib/postgresql` as its volume, so the named volume is mounted at that parent directory. Do not change this mount back to `/var/lib/postgresql/data` for PostgreSQL 18.
 
 Matching major versions avoids an unnecessary major-version upgrade during the initial move, but it does not make the Render database volume directly reusable. When migration is approved, take a verified logical backup from Render and restore it into the self-hosted PostgreSQL 18 instance; validate row counts, schema/migrations, application readiness, and a separate recoverable backup before switching application traffic. Keep Render running and unchanged until the restored copy is verified. Never copy a live PostgreSQL data directory between providers or major versions as a substitute for a database backup/restore.
+
+
+## Render PostgreSQL 18 backup and migration runbook
+
+The current Render database is a separate PostgreSQL 18 instance. Its Free plan does not receive Render-managed logical exports. Before any migration or expiry-related action, create and verify an independent logical backup using PostgreSQL 18 client tools from a machine that can reach the database. Render's external database URL is a credential: never commit it, paste it into chat, or put it in this repository.
+
+### Create and verify the backup
+
+1. In the Render Dashboard, open the existing `samplemvcapp-db` database and copy its **External Database URL**. Do not change its IP allowlist merely for convenience; connect only from a trusted machine/network you control.
+2. Install PostgreSQL 18 client tools (`pg_dump`, `pg_restore`, and `psql`) on that machine.
+3. In a private terminal session, read the URL without echoing it and export it for the current shell:
+
+   ```sh
+   read -rsp "Render external database URL: " RENDER_DATABASE_URL
+   echo
+   export RENDER_DATABASE_URL
+   ```
+
+4. Create a custom-format dump in a private directory outside the Git repository:
+
+   ```sh
+   umask 077
+   mkdir -p "$HOME/database-backups"
+   BACKUP_FILE="$HOME/database-backups/samplemvcapp-render-$(date -u +%Y%m%dT%H%M%SZ).dump"
+   pg_dump --format=custom --no-owner --no-privileges --file="$BACKUP_FILE" "$RENDER_DATABASE_URL"
+   ```
+
+5. Verify the archive can be read and record a checksum:
+
+   ```sh
+   pg_restore --list "$BACKUP_FILE" >/dev/null
+   sha256sum "$BACKUP_FILE"
+   ```
+
+6. Copy the dump to a second secure location, preferably encrypted and separate from the machine holding the first copy. Keep the checksum with it. Do not upload database dumps to this public Git repository.
+
+If the connection fails, stop and inspect the Render database's connection details and IP allowlist. Do not expose credentials in logs or chat. A successful `pg_dump` and `pg_restore --list` verify archive readability, not yet a successful restore.
+
+### Restore test on the independent PostgreSQL 18 host
+
+1. Start a separate, empty PostgreSQL 18 target database. Do not restore over the live Render database and do not point the restore at a database containing customer data.
+2. Restore into that empty target using the private target connection string:
+
+   ```sh
+   pg_restore --verbose --no-owner --no-privileges --dbname="$SELF_HOSTED_DATABASE_URL" "$BACKUP_FILE"
+   ```
+
+3. Verify the restored schema and application data, run the application's readiness endpoint, and confirm EF Core migrations are current. Compare important table row counts and test customer sign-in, domain listing, and DNS-record management.
+4. Take a second backup of the restored target and test that archive too.
+5. Only after a successful restore and application test should a separately approved cutover plan be considered. Keep the Render database intact until the new host has been verified and the rollback window has passed.
+
+The dump/restore operation is a logical migration between PostgreSQL instances; do not copy Render's underlying database files or named volumes. Never enable production cutover, alter Render settings, or delete the source database as part of this runbook without explicit approval.
