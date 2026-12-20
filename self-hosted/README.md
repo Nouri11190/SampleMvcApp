@@ -1,0 +1,62 @@
+# Integrated self-hosted server stack
+
+This directory brings the SampleMvcApp management application, PostgreSQL, CoreDNS, and Stalwart into one Docker Compose deployment. It is the intended path toward running the DNS and mail infrastructure on a host controlled by the operator rather than on the current Render web service.
+
+**This is a deployment definition, not a running server.** It has not been launched or externally tested from this repository. Do not treat it as public DNS or working mail.
+
+## What shares data
+
+- The web container writes approved zone files and the generated CoreDNS Corefile to the shared `./zones` directory and `./Corefile`.
+- CoreDNS mounts those same paths read-only and serves DNS on host TCP/UDP port 53.
+- PostgreSQL stores application accounts, domains, and DNS records in a persistent named volume.
+- Stalwart stores its configuration and mail data in persistent named volumes.
+- The application and Stalwart communicate on the private Compose network. Stalwart's setup listener is bound to host loopback only.
+
+The app's publisher is configured only inside this self-hosted Compose definition. Do not copy these publisher settings to the existing Render service: Render does not share this deployment's filesystem with CoreDNS.
+
+## Before starting
+
+Use a Linux host that you control and that has Docker Engine and the Docker Compose plugin. For public service, the host must also have a stable public IP, provider permission for inbound and outbound TCP 25, and the ability to expose TCP/UDP 53. Public DNS needs parent-zone delegation and appropriate glue where required. Public mail needs a domain you control, correct MX/A/AAAA/PTR, SPF, DKIM, DMARC, and valid TLS.
+
+Do not use this stack as a substitute for domain registration or parent-zone delegation. It cannot create a globally recognised public TLD or give you control of a domain that has not been delegated to you.
+
+## Configure secrets
+
+Create a deployment-specific environment file alongside this Compose file. At minimum set a strong unique `POSTGRES_PASSWORD`. Configure the Auth0 values and owner subject before exposing the management application to anyone. Keep the environment file out of Git and restrict its permissions.
+
+The web application uses port 8081 by default. Stalwart's bootstrap wizard is exposed only at `127.0.0.1:8082`; access it locally on the host or through an SSH tunnel. Never publish the bootstrap port to the internet.
+
+## Start and verify locally
+
+From this directory on the Linux host:
+
+```sh
+docker compose config
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 web authoritative-dns database stalwart
+```
+
+Check the web health endpoint locally at `http://127.0.0.1:8081/health`. Check database readiness at `http://127.0.0.1:8081/ready`. Check CoreDNS logs and its readiness endpoint from inside the Compose network before considering DNS publication operational.
+
+The initial Corefile intentionally serves no customer zones. The application publisher can replace it after the database contains domains that pass every publication gate. At present the parent-zone nameserver delegation verifier is not implemented, and no code sets `NameserverDelegationVerifiedAt`; therefore the publication gate remains closed. Do not bypass that gate to make a zone appear.
+
+## Stalwart bootstrap
+
+Stalwart starts independently and retains its configuration and mail data in named volumes. Follow the official Stalwart bootstrap process through the loopback-only setup listener. Configure a real hostname and a mail domain you control. Do not enable application-side Stalwart provisioning until the server is configured and its management API is secured and tested.
+
+The Compose file publishes mail protocol ports, but published ports alone do not prove that mail can be delivered. Verify provider port-25 policy, reverse DNS, TLS, DNS records, and real external send/receive before claiming the mail server is live.
+
+## Important deployment limitations
+
+- The web service currently uses the repository Dockerfile and runs database migrations only when the explicit `APPLY_DATABASE_MIGRATIONS` setting is enabled. Review and apply migrations deliberately; this Compose file does not silently enable automatic production migrations.
+- CoreDNS and Stalwart are separate processes. The ASP.NET application does not launch or supervise either process.
+- CoreDNS configuration reload and zone answers must be checked in its logs and with external UDP and TCP DNS queries.
+- The publisher currently uses an in-process lock. A single web replica is assumed; multiple web replicas require a cross-process lock or single-writer queue.
+- The default Stalwart web listener on host port 443 and the web app on host port 8081 are not a complete HTTPS reverse-proxy arrangement. Add a hardened TLS reverse proxy and firewall policy before public exposure.
+- No DNSSEC signing, registrar integration, nameserver glue workflow, PTR management, or public delegation verifier is included yet.
+- Never expose PostgreSQL, the Stalwart bootstrap listener, or management APIs publicly without a deliberate security design.
+
+## Current status
+
+This directory is version-controlled deployment groundwork only. No Linux host, public IP, registered domain, nameserver delegation, or external mail delivery has been verified. The current Render service remains unchanged and is not part of this stack.
