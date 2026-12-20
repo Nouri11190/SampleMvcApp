@@ -44,7 +44,8 @@ public sealed class UdpDnsParentDelegationLookup : IDnsParentDelegationLookup
             var id = (ushort)Random.Shared.Next(1, ushort.MaxValue);
             var query = BuildQuery(domain, id);
             using var udp = new UdpClient(server.AddressFamily);
-            await udp.SendAsync(query, new IPEndPoint(server, 53), timeout.Token);
+            udp.Connect(server, 53);
+            await udp.SendAsync(query, timeout.Token);
             var response = await udp.ReceiveAsync(timeout.Token);
             return ParseReferral(response.Buffer, id, domain);
         }
