@@ -26,7 +26,7 @@ public sealed class CoreDnsCorefileRenderer
 
         var orderedZones = zones.OrderBy(zone => zone, StringComparer.Ordinal).ToArray();
         if (orderedZones.Length == 0)
-            return "health :8080\nready :8181\n";
+            return ".:53 {\n    errors\n    log\n    health :8080\n    ready :8181\n}\n";
 
         var lines = new[]
         {
@@ -38,10 +38,9 @@ public sealed class CoreDnsCorefileRenderer
             "        directory /etc/coredns/zones ^(.*)\\.zone$ {1}",
             "        reload 30s",
             "    }",
-            "}",
-            "",
-            "health :8080",
-            "ready :8181"
+            "    health :8080",
+            "    ready :8181",
+            "}"
         };
         return string.Join("\n", lines) + "\n";
     }
