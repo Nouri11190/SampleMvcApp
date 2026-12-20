@@ -70,6 +70,37 @@ public sealed class NameserverDelegationVerifierTests
         Assert.Empty(lookup.ParentServers);
     }
 
+
+    [Fact]
+    public async Task VerifyAsync_UsesExactDomainProfile()
+    {
+        var lookup = new StubLookup(new HashSet<string>(StringComparer.Ordinal) { "ns3.example.org", "ns4.example.org" });
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["DNS_DELEGATION_PROFILES_JSON"] = """{"alpha.example.com":{"parentServerIps":["192.0.2.1"],"expectedNameservers":["ns1.example.net","ns2.example.net"]},"beta.example.org":{"parentServerIps":["198.51.100.10","198.51.100.11"],"expectedNameservers":["ns3.example.org","ns4.example.org"]}}"""
+        }).Build();
+        var verifier = new NameserverDelegationVerifier(configuration, lookup);
+
+        Assert.True(await verifier.VerifyAsync("BETA.EXAMPLE.ORG."));
+        Assert.Equal("beta.example.org", lookup.Domain);
+        Assert.Equal(2, lookup.ParentServers.Count);
+        Assert.Contains(System.Net.IPAddress.Parse("198.51.100.10"), lookup.ParentServers);
+    }
+
+    [Fact]
+    public async Task VerifyAsync_FailsClosedWhenExactDomainProfileIsMissing()
+    {
+        var lookup = new StubLookup(new HashSet<string>(StringComparer.Ordinal) { "ns1.example.net" });
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["DNS_DELEGATION_PROFILES_JSON"] = """{"other.example.com":{"parentServerIps":["192.0.2.1"],"expectedNameservers":["ns1.example.net"]}}"""
+        }).Build();
+        var verifier = new NameserverDelegationVerifier(configuration, lookup);
+
+        Assert.False(await verifier.VerifyAsync("example.com"));
+        Assert.Empty(lookup.ParentServers);
+    }
+
     private static NameserverDelegationVerifier Create(StubLookup lookup)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
