@@ -12,7 +12,7 @@ public sealed class CoreDnsCorefileRendererTests
     {
         var result = _renderer.Render(Array.Empty<string>());
 
-        Assert.Equal("health :8080\nready :8181\n", result);
+        Assert.Equal(".:53 {\n    errors\n    log\n    health :8080\n    ready :8181\n}\n", result);
         Assert.DoesNotContain("auto ", result);
     }
 
@@ -24,7 +24,7 @@ public sealed class CoreDnsCorefileRendererTests
         Assert.Contains("auto example.test lab.test {", result);
         Assert.Contains("reload 30s\n    auto", result);
         Assert.Contains("directory /etc/coredns/zones ^(.*)\\.zone$ {1}", result);
-        Assert.EndsWith("health :8080\nready :8181\n", result);
+        Assert.EndsWith("    health :8080\n    ready :8181\n}\n", result);
     }
 
     [Theory]
