@@ -42,6 +42,10 @@ Check the web health endpoint locally at `http://127.0.0.1:8081/health`. Check d
 The initial Corefile at `./dns-config/Corefile` intentionally serves no customer zones. The `./dns-config/zones` directory is shared with CoreDNS. The application publisher can replace it after the database contains domains that pass every publication gate. The parent-zone nameserver delegation verifier is implemented, but it can only prove delegation when correct parent-authoritative server IPs and expected child nameservers are configured. No such public delegation is currently available for this deployment, so the publication gate remains closed. Do not bypass that gate to make a zone appear.
 
 
+## Domain address verification
+
+The portal's root-domain A-record check uses `EXPECTED_DOMAIN_IPV4`. Set it to the actual public IPv4 address assigned to the host that should answer for the domain. If it is unset or invalid, the check deliberately remains unverified; it no longer assumes Render's address. Do not set it to a private, loopback, or example address for a public deployment.
+
 ## Parent-zone delegation verification
 
 The application now has a fail-closed parent delegation verifier. It sends non-recursive DNS NS queries directly to the configured parent-authoritative server IPs and compares the referral NS set with the exact configured authoritative nameserver set. It does not use a recursive resolver's cached NS answer as delegation proof.
