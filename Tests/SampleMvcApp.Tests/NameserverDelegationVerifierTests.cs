@@ -88,6 +88,21 @@ public sealed class NameserverDelegationVerifierTests
     }
 
     [Fact]
+    public async Task VerifyAsync_FailsClosedWhenProfileHasOnlyOneNameserver()
+    {
+        var lookup = new StubLookup(new HashSet<string>(StringComparer.Ordinal) { "ns1.example.net" });
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["DNS_DELEGATION_PROFILES_JSON"] = """{"example.com":{"parentServerIps":["192.0.2.1"],"expectedNameservers":["ns1.example.net"]}}"""
+        }).Build();
+        var verifier = new NameserverDelegationVerifier(configuration, lookup);
+
+        Assert.False(await verifier.VerifyAsync("example.com"));
+        Assert.Empty(lookup.ParentServers);
+        Assert.Empty(verifier.GetExpectedNameservers("example.com"));
+    }
+
+    [Fact]
     public async Task VerifyAsync_FailsClosedWhenExactDomainProfileIsMissing()
     {
         var lookup = new StubLookup(new HashSet<string>(StringComparer.Ordinal) { "ns1.example.net" });
