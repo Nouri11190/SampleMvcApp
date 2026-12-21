@@ -9,9 +9,6 @@ namespace SampleMvcApp.Services;
 /// </summary>
 public static class DnsZoneFileRenderer
 {
-    public static string Render(string domain, IReadOnlyCollection<DomainDnsRecord> records) =>
-        Render(domain, records, ["ns1." + domain.Trim().TrimEnd('.').ToLowerInvariant()]);
-
     public static string Render(
         string domain,
         IReadOnlyCollection<DomainDnsRecord> records,
