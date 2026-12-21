@@ -28,20 +28,18 @@ public sealed class CoreDnsCorefileRenderer
         if (orderedZones.Length == 0)
             return ".:53 {\n    errors\n    log\n    health :8080\n    ready :8181\n}\n";
 
-        var lines = new[]
+        var lines = new List<string>
         {
             ".:53 {",
             "    errors",
             "    log",
-            "    reload 30s",
-            $"    auto {string.Join(' ', orderedZones)} {{",
-            "        directory /etc/coredns/zones ^(.*)\\.zone$ {1}",
-            "        reload 30s",
-            "    }",
-            "    health :8080",
-            "    ready :8181",
-            "}"
+            "    reload 30s"
         };
+        lines.AddRange(orderedZones.Select(zone =>
+            $"    file /etc/coredns/zones/{zone}.zone {zone}"));
+        lines.Add("    health :8080");
+        lines.Add("    ready :8181");
+        lines.Add("}");
         return string.Join("\n", lines) + "\n";
     }
 
