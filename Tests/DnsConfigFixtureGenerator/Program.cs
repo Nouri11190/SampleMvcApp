@@ -16,6 +16,7 @@ var records = new[]
 {
     new DomainDnsRecord { Name = "@", Type = "MX", Value = "10 mail.example.test", TtlSeconds = 3600 },
     new DomainDnsRecord { Name = "ns1", Type = "A", Value = "192.0.2.53", TtlSeconds = 3600 },
+    new DomainDnsRecord { Name = "ns2", Type = "A", Value = "192.0.2.54", TtlSeconds = 3600 },
     new DomainDnsRecord { Name = "mail", Type = "A", Value = "192.0.2.25", TtlSeconds = 3600 },
     new DomainDnsRecord { Name = "www", Type = "CNAME", Value = "example.net", TtlSeconds = 3600 }
 };
@@ -25,6 +26,6 @@ await File.WriteAllTextAsync(
     new CoreDnsCorefileRenderer().Render([domain]));
 await File.WriteAllTextAsync(
     Path.Combine(zonesDirectory, domain + ".zone"),
-    DnsZoneFileRenderer.Render(domain, records));
+    DnsZoneFileRenderer.Render(domain, records, ["ns1.example.test", "ns2.example.test"]));
 
 return 0;
