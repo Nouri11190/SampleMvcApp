@@ -79,13 +79,14 @@ This code is a verification foundation, not a registrar integration. It does not
 
 Stalwart starts independently and retains its configuration and mail data in named volumes. Follow the official Stalwart bootstrap process through the loopback-only setup listener. Configure a real hostname and a mail domain you control. Do not enable application-side Stalwart provisioning until the server is configured and its management API is secured and tested.
 
-The Compose file publishes mail protocol ports, but published ports alone do not prove that mail can be delivered. Verify provider port-25 policy, reverse DNS, TLS, DNS records, and real external send/receive before claiming the mail server is live.
+The Compose file publishes SMTP reception on TCP 25, SMTP submission on TCP 465 and 587, IMAP over TLS on TCP 993, POP3 over TLS on TCP 995, ManageSieve on TCP 4190, and HTTPS on TCP 443. Published ports alone do not prove that mail can be delivered. Verify provider port-25 policy, reverse DNS, TLS, DNS records, and real external send/receive before claiming the mail server is live.
 
 ## Important deployment limitations
 
 - The web service currently uses the repository Dockerfile and runs database migrations only when the explicit `APPLY_DATABASE_MIGRATIONS` setting is enabled. Review and apply migrations deliberately; this Compose file does not silently enable automatic production migrations.
 - CoreDNS and Stalwart are separate processes. The ASP.NET application does not launch or supervise either process.
 - CoreDNS configuration reload and zone answers must be checked in its logs and with external UDP and TCP DNS queries.
+- CI now generates a Corefile and zone file through the application's production renderers and starts the pinned CoreDNS image against those generated files. This catches parser errors in the generated fixture, but the runtime file publisher still does not perform a separate CoreDNS preflight before replacing the active Corefile; keep public publication disabled until that runtime guard is implemented and tested.
 - The publisher currently uses an in-process lock. A single web replica is assumed; multiple web replicas require a cross-process lock or single-writer queue.
 - The default Stalwart web listener on host port 443 and the web app on host port 8081 are not a complete HTTPS reverse-proxy arrangement. Add a hardened TLS reverse proxy and firewall policy before public exposure.
 - No DNSSEC signing, registrar integration, nameserver glue workflow, or PTR management is included yet. The delegation verifier is present but is not a registrar integration and has not been validated against a real delegated public domain.
