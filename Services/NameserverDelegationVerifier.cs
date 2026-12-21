@@ -158,8 +158,9 @@ public sealed class UdpDnsParentDelegationLookup : IDnsParentDelegationLookup
 }
 
 /// <summary>
-/// Verifies parent delegation using an exact per-domain profile. The legacy
-/// single-profile variables are retained only as a fallback for one-zone setups.
+/// Verifies parent delegation using an exact per-domain profile. A profile must
+/// contain at least two distinct authoritative nameservers. Legacy variables are
+/// retained only as a fallback for a single-zone setup.
 /// </summary>
 public sealed class NameserverDelegationVerifier(
     IConfiguration configuration, IDnsParentDelegationLookup lookup)
@@ -216,7 +217,7 @@ public sealed class NameserverDelegationVerifier(
                 foreach (var item in names.EnumerateArray())
                     if (item.ValueKind != JsonValueKind.String || !TryNormalizeDomain(item.GetString() ?? "", out var ns)) return false;
                     else parsedNames.Add(ns);
-                if (parsedIps.Count == 0 || parsedNames.Count == 0) return false;
+                if (parsedIps.Count == 0 || parsedNames.Count < 2) return false;
                 parentIps = parsedIps.Distinct().ToArray();
                 expected = parsedNames;
                 return true;
@@ -237,7 +238,7 @@ public sealed class NameserverDelegationVerifier(
         foreach (var value in legacyNames)
             if (!TryNormalizeDomain(value, out var ns)) return false;
             else normalizedNames.Add(ns);
-        if (addresses.Count == 0 || normalizedNames.Count == 0) return false;
+        if (addresses.Count == 0 || normalizedNames.Count < 2) return false;
         parentIps = addresses.Distinct().ToArray();
         expected = normalizedNames;
         return true;
