@@ -31,10 +31,15 @@ public sealed class FileDnsZonePublisher : IDnsZonePublisher
     private readonly string? _publishDirectory;
     private readonly string? _corefilePath;
     private readonly CoreDnsCorefileRenderer _corefileRenderer;
+    private readonly ICoreDnsConfigValidator _corefileValidator;
 
-    public FileDnsZonePublisher(IConfiguration configuration, CoreDnsCorefileRenderer corefileRenderer)
+    public FileDnsZonePublisher(
+        IConfiguration configuration,
+        CoreDnsCorefileRenderer corefileRenderer,
+        ICoreDnsConfigValidator corefileValidator)
     {
         _corefileRenderer = corefileRenderer;
+        _corefileValidator = corefileValidator;
         var configuredDirectory = configuration["DNS_ZONE_PUBLISH_DIRECTORY"];
         if (!string.IsNullOrWhiteSpace(configuredDirectory))
             _publishDirectory = Path.GetFullPath(configuredDirectory);
@@ -60,8 +65,11 @@ public sealed class FileDnsZonePublisher : IDnsZonePublisher
                 throw new ArgumentException("The approved zone list contains duplicate domains.", nameof(approvedZones));
         }
 
-        // Render before touching disk, so invalid input cannot partially alter publication.
+        // Render and validate before touching active files. A missing CoreDNS binary,
+        // parser error, or failed startup must fail closed without changing publication.
         var corefile = _corefilePath is null ? null : _corefileRenderer.Render(normalized.Keys);
+        if (corefile is not null)
+            await _corefileValidator.ValidateAsync(corefile, normalized, cancellationToken);
 
         await PublishLock.WaitAsync(cancellationToken);
         try
