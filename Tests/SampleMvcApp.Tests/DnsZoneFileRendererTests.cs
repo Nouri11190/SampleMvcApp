@@ -12,7 +12,7 @@ public sealed class DnsZoneFileRendererTests
         var records = new[]
         {
             new DomainDnsRecord { Name = "@", Type = "A", Value = "192.0.2.10", TtlSeconds = 300 },
-            new DomainDnsRecord { Name = "www", Type = "CNAME", Value = "example.net.", TtlSeconds = 600 },
+            new DomainDnsRecord { Name = "www", Type = "CNAME", Value = "example.net", TtlSeconds = 600 },
             new DomainDnsRecord { Name = "@", Type = "TXT", Value = "v=spf1 -all", TtlSeconds = 3600 }
         };
 
@@ -27,11 +27,26 @@ public sealed class DnsZoneFileRendererTests
     }
 
     [Fact]
+    public void Render_NormalizesMxAndNsTargetsToAbsoluteNames()
+    {
+        var records = new[]
+        {
+            new DomainDnsRecord { Name = "@", Type = "MX", Value = "10 mail.example.org", TtlSeconds = 3600 },
+            new DomainDnsRecord { Name = "@", Type = "NS", Value = "ns2.example.org", TtlSeconds = 3600 }
+        };
+
+        var zone = DnsZoneFileRenderer.Render("example.org", records);
+
+        Assert.Contains("@ 3600 IN MX 10 mail.example.org.", zone);
+        Assert.Contains("@ 3600 IN NS ns2.example.org.", zone);
+    }
+
+    [Fact]
     public void Render_QuotesAndEscapesTxtValues()
     {
         var records = new[]
         {
-            new DomainDnsRecord { Name = "@" , Type = "TXT", Value = "say \"hello\"" }
+            new DomainDnsRecord { Name = "@", Type = "TXT", Value = "say \"hello\"" }
         };
 
         var zone = DnsZoneFileRenderer.Render("example.org", records);
