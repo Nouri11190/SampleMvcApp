@@ -32,7 +32,7 @@ jobs:
           POSTGRES_PASSWORD: ci-only-validation-password
         run: docker compose -f self-hosted/compose.yaml config --quiet
 
-      - name: Validate generated CoreDNS configuration
+      - name: Validate generated CoreDNS configuration with CoreDNS
         run: |
           temp_dir="$(mktemp -d)"
           container_name="coredns-config-check"
@@ -42,28 +42,10 @@ jobs:
           }
           trap cleanup EXIT
 
-          mkdir -p "$temp_dir/zones"
-          cat > "$temp_dir/Corefile" <<'EOF'
-          .:53 {
-              errors
-              log
-              reload 30s
-              auto example.test {
-                  directory /etc/coredns/zones ^(.*)\.zone$ {1}
-                  reload 30s
-              }
-              health :8080
-              ready :8181
-          }
-          EOF
-          cat > "$temp_dir/zones/example.test.zone" <<'EOF'
-          $ORIGIN example.test.
-          @ 3600 IN SOA ns1.example.test. hostmaster.example.test. (
-              2026122001 3600 600 1209600 300
-          )
-          @ 3600 IN NS ns1.example.test.
-          ns1 3600 IN A 192.0.2.53
-          EOF
+          # Use the production renderers to create the exact Corefile and zone
+          # syntax that the application publishes, rather than a hand-written
+          # approximation maintained only by this workflow.
+          dotnet run --project Tests/DnsConfigFixtureGenerator/DnsConfigFixtureGenerator.csproj -- "$temp_dir"
 
           # CoreDNS runs as an unprivileged user. mktemp creates directories
           # with mode 0700, preventing that user from traversing the bind mount.
