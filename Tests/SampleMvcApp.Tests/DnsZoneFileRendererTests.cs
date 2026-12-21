@@ -42,6 +42,19 @@ public sealed class DnsZoneFileRendererTests
     }
 
     [Fact]
+    public void Render_UsesEveryConfiguredNameserverAndSelectsStableSoaPrimary()
+    {
+        var zone = DnsZoneFileRenderer.Render(
+            "example.org",
+            Array.Empty<DomainDnsRecord>(),
+            ["ns2.example.org", "ns1.example.org"]);
+
+        Assert.Contains("@ IN SOA ns1.example.org. hostmaster.example.org.", zone);
+        Assert.Contains("@ IN NS ns1.example.org.", zone);
+        Assert.Contains("@ IN NS ns2.example.org.", zone);
+    }
+
+    [Fact]
     public void Render_QuotesAndEscapesTxtValues()
     {
         var records = new[]
