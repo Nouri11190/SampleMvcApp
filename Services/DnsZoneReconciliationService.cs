@@ -12,6 +12,7 @@ namespace SampleMvcApp.Services;
 public sealed class DnsZoneReconciliationService(
     IServiceScopeFactory scopeFactory,
     IDnsZonePublisher publisher,
+    NameserverDelegationVerifier delegationVerifier,
     ILogger<DnsZoneReconciliationService> logger) : BackgroundService
 {
     private static readonly TimeSpan ReconciliationInterval = TimeSpan.FromMinutes(2);
@@ -69,7 +70,11 @@ public sealed class DnsZoneReconciliationService(
         foreach (var domain in approvedDomains)
         {
             var domainRecords = records.Where(x => x.HostedDomainId == domain.Id).ToArray();
-            zones.Add(domain.Name, DnsZoneFileRenderer.Render(domain.Name, domainRecords));
+            var nameservers = delegationVerifier.GetExpectedNameservers(domain.Name);
+            if (nameservers.Count == 0)
+                throw new InvalidOperationException("Verified domain has no configured authoritative nameserver set.");
+
+            zones.Add(domain.Name, DnsZoneFileRenderer.Render(domain.Name, domainRecords, nameservers));
         }
 
         var result = await publisher.ReconcileAsync(zones, cancellationToken);
