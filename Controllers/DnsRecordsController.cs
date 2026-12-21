@@ -12,7 +12,7 @@ namespace SampleMvcApp.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/dns/zones/{domainId:guid}/records")]
-public sealed class DnsRecordsController(AppDbContext db, SampleMvcApp.Services.IDnsZonePublisher publisher, ILogger<DnsRecordsController> logger) : ControllerBase
+public sealed class DnsRecordsController(AppDbContext db, SampleMvcApp.Services.IDnsZonePublisher publisher, NameserverDelegationVerifier delegationVerifier, ILogger<DnsRecordsController> logger) : ControllerBase
 {
     private static readonly HashSet<string> SupportedTypes =
         new(StringComparer.Ordinal) { "A", "AAAA", "CNAME", "MX", "TXT", "NS", "CAA" };
@@ -43,7 +43,11 @@ public sealed class DnsRecordsController(AppDbContext db, SampleMvcApp.Services.
             .OrderBy(x => x.Name).ThenBy(x => x.Type)
             .ToListAsync(cancellationToken);
 
-        var zoneFile = SampleMvcApp.Services.DnsZoneFileRenderer.Render(domain.Name, records);
+        var nameservers = delegationVerifier.GetExpectedNameservers(domain.Name);
+        if (nameservers.Count == 0)
+            return Conflict(new { error = "Authoritative nameservers are not configured for this domain." });
+
+        var zoneFile = SampleMvcApp.Services.DnsZoneFileRenderer.Render(domain.Name, records, nameservers);
         return File(System.Text.Encoding.UTF8.GetBytes(zoneFile), "text/dns", $"{domain.Name}.zone");
     }
 
@@ -135,8 +139,12 @@ public sealed class DnsRecordsController(AppDbContext db, SampleMvcApp.Services.
         foreach (var approvedDomain in approvedDomains)
         {
             var domainRecords = records.Where(x => x.HostedDomainId == approvedDomain.Id).ToArray();
+            var nameservers = delegationVerifier.GetExpectedNameservers(approvedDomain.Name);
+            if (nameservers.Count == 0)
+                throw new InvalidOperationException("Verified domain has no configured authoritative nameserver set.");
+
             zones.Add(approvedDomain.Name,
-                SampleMvcApp.Services.DnsZoneFileRenderer.Render(approvedDomain.Name, domainRecords));
+                SampleMvcApp.Services.DnsZoneFileRenderer.Render(approvedDomain.Name, domainRecords, nameservers));
         }
 
         try
