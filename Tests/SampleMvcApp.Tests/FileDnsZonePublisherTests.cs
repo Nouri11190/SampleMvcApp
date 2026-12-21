@@ -86,7 +86,8 @@ public sealed class FileDnsZonePublisherTests
             Assert.Equal(1, second.PublishedZoneCount);
             Assert.Equal(1, second.WithdrawnZoneCount);
             var generated = await File.ReadAllTextAsync(corefilePath);
-            Assert.Contains("auto alpha.example.test {", generated);
+            Assert.Contains("alpha.example.test:53 {", generated);
+            Assert.Contains("file /etc/coredns/zones/alpha.example.test.zone", generated);
             Assert.DoesNotContain("beta.example.test", generated);
             Assert.False(File.Exists(Path.Combine(zoneDirectory, "beta.example.test.zone")));
             Assert.True(File.Exists(Path.Combine(zoneDirectory, "alpha.example.test.zone")));
