@@ -31,7 +31,7 @@ public sealed class FileDnsZonePublisherTests
                     ["DNS_ZONE_PUBLISH_DIRECTORY"] = directory
                 })
                 .Build();
-            var publisher = new FileDnsZonePublisher(configuration, new CoreDnsCorefileRenderer());
+            var publisher = new FileDnsZonePublisher(configuration, new CoreDnsCorefileRenderer(), new AcceptingDnsConfigValidator());
 
             var result = await publisher.ReconcileAsync(new Dictionary<string, string>
             {
@@ -68,7 +68,7 @@ public sealed class FileDnsZonePublisherTests
                     ["DNS_COREFILE_PATH"] = corefilePath
                 })
                 .Build();
-            var publisher = new FileDnsZonePublisher(configuration, new CoreDnsCorefileRenderer());
+            var publisher = new FileDnsZonePublisher(configuration, new CoreDnsCorefileRenderer(), new AcceptingDnsConfigValidator());
 
             var first = await publisher.ReconcileAsync(new Dictionary<string, string>
             {
@@ -149,7 +149,7 @@ public sealed class FileDnsZonePublisherTests
                 ["DNS_ZONE_PUBLISH_DIRECTORY"] = directory
             })
             .Build();
-        var publisher = new FileDnsZonePublisher(configuration, new CoreDnsCorefileRenderer());
+        var publisher = new FileDnsZonePublisher(configuration, new CoreDnsCorefileRenderer(), new AcceptingDnsConfigValidator());
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             publisher.ReconcileAsync(new Dictionary<string, string> { [domain] = "invalid" }));
