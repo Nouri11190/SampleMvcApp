@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Net.Http;
 
 namespace SampleMvcApp.Services;
 
@@ -80,6 +81,10 @@ public sealed class CoreDnsProcessValidator : ICoreDnsConfigValidator
                 var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
                 var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
                 var ready = false;
+                using var http = new HttpClient(new HttpClientHandler { UseProxy = false })
+                {
+                    Timeout = TimeSpan.FromMilliseconds(300)
+                };
                 while (DateTimeOffset.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
                 {
                     if (process.HasExited)
@@ -87,19 +92,27 @@ public sealed class CoreDnsProcessValidator : ICoreDnsConfigValidator
 
                     try
                     {
-                        using var client = new TcpClient();
-                        await client.ConnectAsync(IPAddress.Loopback, readyPort, cancellationToken);
-                        ready = true;
-                        break;
+                        using var response = await http.GetAsync(
+                            $"http://127.0.0.1:{readyPort}/ready", cancellationToken);
+                        if (response.IsSuccessStatusCode)
+                        {
+                            ready = true;
+                            break;
+                        }
                     }
-                    catch (SocketException)
-                    {
-                        await Task.Delay(100, cancellationToken);
-                    }
+                    catch (HttpRequestException) { }
+                    catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+
+                    await Task.Delay(100, cancellationToken);
                 }
 
                 if (!ready)
                 {
+                    if (!process.HasExited)
+                    {
+                        process.Kill(entireProcessTree: true);
+                        await process.WaitForExitAsync(CancellationToken.None);
+                    }
                     var stdout = await stdoutTask;
                     var stderr = await stderrTask;
                     throw new InvalidOperationException(
