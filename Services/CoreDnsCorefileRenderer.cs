@@ -3,9 +3,8 @@ using System.Text.RegularExpressions;
 namespace SampleMvcApp.Services;
 
 /// <summary>
-/// Produces a CoreDNS Corefile for the explicitly approved authoritative zones.
-/// Customer input is validated and never copied into directives other than the
-/// normalized DNS zone names.
+/// Produces CoreDNS server blocks for the explicitly approved authoritative zones.
+/// Customer input is validated and never copied into directives other than normalized DNS zone names.
 /// </summary>
 public sealed class CoreDnsCorefileRenderer
 {
@@ -17,10 +16,7 @@ public sealed class CoreDnsCorefileRenderer
     {
         ArgumentNullException.ThrowIfNull(approvedZones);
 
-        var zones = approvedZones
-            .Select(NormalizeAndValidate)
-            .ToArray();
-
+        var zones = approvedZones.Select(NormalizeAndValidate).ToArray();
         if (zones.Distinct(StringComparer.Ordinal).Count() != zones.Length)
             throw new ArgumentException("The approved zone list contains duplicates.", nameof(approvedZones));
 
@@ -28,18 +24,24 @@ public sealed class CoreDnsCorefileRenderer
         if (orderedZones.Length == 0)
             return ".:53 {\n    errors\n    log\n    health :8080\n    ready :8181\n}\n";
 
-        var lines = new List<string>
+        var lines = new List<string>();
+        for (var index = 0; index < orderedZones.Length; index++)
         {
-            ".:53 {",
-            "    errors",
-            "    log",
-            "    reload 30s"
-        };
-        lines.AddRange(orderedZones.Select(zone =>
-            $"    file /etc/coredns/zones/{zone}.zone {zone}"));
-        lines.Add("    health :8080");
-        lines.Add("    ready :8181");
-        lines.Add("}");
+            var zone = orderedZones[index];
+            lines.Add($"{zone}:53 {{");
+            lines.Add("    errors");
+            lines.Add("    log");
+            lines.Add("    reload 30s");
+            // The server block itself scopes this file plugin to exactly one authoritative zone.
+            lines.Add($"    file /etc/coredns/zones/{zone}.zone");
+            if (index == 0)
+            {
+                lines.Add("    health :8080");
+                lines.Add("    ready :8181");
+            }
+            lines.Add("}");
+        }
+
         return string.Join("\n", lines) + "\n";
     }
 
