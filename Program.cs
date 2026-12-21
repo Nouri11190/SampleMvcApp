@@ -11,6 +11,7 @@ builder.Services.AddSingleton<DomainDnsVerifier>();
 builder.Services.AddSingleton<IDnsParentDelegationLookup, UdpDnsParentDelegationLookup>();
 builder.Services.AddSingleton<NameserverDelegationVerifier>();
 builder.Services.AddSingleton<CoreDnsCorefileRenderer>();
+builder.Services.AddSingleton<ICoreDnsConfigValidator, CoreDnsProcessValidator>();
 builder.Services.AddSingleton<IDnsZonePublisher, FileDnsZonePublisher>();
 builder.Services.AddHttpClient<DomainOwnershipVerifier>(client => client.Timeout = TimeSpan.FromSeconds(8));
 builder.Services.AddHttpClient<StalwartHealthService>();
