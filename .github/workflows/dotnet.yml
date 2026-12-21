@@ -23,6 +23,12 @@ jobs:
         run: dotnet restore
       - name: Build
         run: dotnet build SampleMvcApp.csproj --configuration Release --no-restore
+      - name: Install pinned CoreDNS binary for runtime-validator tests
+        run: |
+          docker create --name coredns-validator coredns/coredns:1.12.0
+          docker cp coredns-validator:/coredns /usr/local/bin/coredns
+          docker rm coredns-validator
+          sudo chmod 755 /usr/local/bin/coredns
       - name: Test
         run: dotnet test Tests/SampleMvcApp.Tests/SampleMvcApp.Tests.csproj --configuration Release
       - name: Build Docker image
