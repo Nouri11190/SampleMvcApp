@@ -67,7 +67,7 @@ Prefer `DNS_DELEGATION_PROFILES_JSON` when domains may belong to different paren
 }
 ```
 
-The verifier selects an exact domain key only; it does not guess a parent zone or reuse a neighbouring domain's profile. A missing, malformed, or incomplete profile fails closed. The older `DNS_DELEGATION_PARENT_SERVER_IPS` and `AUTHORITATIVE_NAMESERVERS` settings remain as a compatibility fallback for a single-parent-zone deployment only; do not use that fallback for domains under different parent zones.
+The verifier selects an exact domain key only; it does not guess a parent zone or reuse a neighbouring domain's profile. Each profile must contain at least two distinct authoritative nameserver hostnames; a single-name-server profile, missing profile, malformed profile, or incomplete profile fails closed. This is a minimum redundancy check, not proof that the nameservers occupy separate failure domains or are publicly reachable. See [Authoritative DNS production readiness](../docs/AUTHORITATIVE_DNS_READINESS.md) for the deployment and verification requirements. The older `DNS_DELEGATION_PARENT_SERVER_IPS` and `AUTHORITATIVE_NAMESERVERS` settings remain as a compatibility fallback for a single-parent-zone deployment only; do not use that fallback for domains under different parent zones.
 
 Parent server IPs must be independently obtained from the actual parent registry/authoritative infrastructure; do not guess them. They must be parent authoritative servers, not the child's nameserver IPs and not a recursive resolver. All configured parent servers must answer and agree on the exact NS set. Glue records and child nameserver host A/AAAA records must also be arranged with the registrar/registry where required.
 
