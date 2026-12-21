@@ -12,7 +12,7 @@ namespace SampleMvcApp.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/dns/zones/{domainId:guid}/records")]
-public sealed class DnsRecordsController(AppDbContext db, SampleMvcApp.Services.IDnsZonePublisher publisher, NameserverDelegationVerifier delegationVerifier, ILogger<DnsRecordsController> logger) : ControllerBase
+public sealed class DnsRecordsController(AppDbContext db, SampleMvcApp.Services.IDnsZonePublisher publisher, SampleMvcApp.Services.NameserverDelegationVerifier delegationVerifier, ILogger<DnsRecordsController> logger) : ControllerBase
 {
     private static readonly HashSet<string> SupportedTypes =
         new(StringComparer.Ordinal) { "A", "AAAA", "CNAME", "MX", "TXT", "NS", "CAA" };
