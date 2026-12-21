@@ -6,7 +6,7 @@ This folder defines a standalone Stalwart mail-server deployment. It is intentio
 
 - Stalwart Mail & Collaboration Server, pinned to the supported major-version tag `v1`.
 - Persistent Docker volumes for server configuration and mail data.
-- SMTP reception (25), secure SMTP submission (465), IMAP over TLS (993), POP3 over TLS (995), ManageSieve (4190), and HTTPS/JMAP/WebUI (443).
+- SMTP reception (25), secure SMTP submission (465 and 587), IMAP over TLS (993), POP3 over TLS (995), ManageSieve (4190), and HTTPS/JMAP/WebUI (443).
 - The initial setup listener (8080) is bound to host loopback only and must not be exposed publicly.
 
 ## Start only on a suitable Linux host
@@ -43,7 +43,7 @@ A running container is not yet a publicly working mail server. Before calling th
 2. `mail.<domain>` has an A/AAAA record pointing to the server's stable public IP.
 3. The domain's MX record points to the mail hostname.
 4. Reverse DNS/PTR for the server IP points back to the mail hostname.
-5. TCP 25 works inbound and outbound; TCP 465 and 993 work inbound; HTTPS 443 works.
+5. TCP 25 works inbound and outbound; TCP 465 and 587 provide SMTP submission; TCP 993 works inbound; HTTPS 443 works.
 6. TLS certificate issuance succeeds for the mail hostname.
 7. SPF, DKIM, and DMARC records are published and validate.
 8. A mailbox can authenticate, receive a message from an external provider, and send a message to an external provider. Inspect message headers for SPF, DKIM, and DMARC results.
