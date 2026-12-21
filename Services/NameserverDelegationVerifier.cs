@@ -172,6 +172,15 @@ public sealed class NameserverDelegationVerifier(
         return actual is not null && expected.SetEquals(actual);
     }
 
+    public IReadOnlyList<string> GetExpectedNameservers(string domain)
+    {
+        if (!TryNormalizeDomain(domain, out var normalized) ||
+            !TryGetProfile(normalized, out _, out var expected))
+            return Array.Empty<string>();
+
+        return expected.OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    }
+
     private bool TryGetProfile(string domain, out IReadOnlyList<IPAddress> parentIps, out IReadOnlySet<string> expected)
     {
         parentIps = Array.Empty<IPAddress>();
