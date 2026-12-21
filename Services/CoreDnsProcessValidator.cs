@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Buffers.Binary;
+using System.Text;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.Http;
@@ -118,6 +120,9 @@ public sealed class CoreDnsProcessValidator : ICoreDnsConfigValidator
                     throw new InvalidOperationException(
                         $"CoreDNS rejected the staged configuration or did not become ready. stdout: {stdout}; stderr: {stderr}");
                 }
+
+                foreach (var zone in zones.Keys)
+                    await VerifyZoneLoadedAsync(dnsPort, zone, cancellationToken);
             }
             finally
             {
@@ -134,6 +139,52 @@ public sealed class CoreDnsProcessValidator : ICoreDnsConfigValidator
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
+    }
+
+
+    private static async Task VerifyZoneLoadedAsync(
+        int dnsPort, string zone, CancellationToken cancellationToken)
+    {
+        var id = (ushort)Random.Shared.Next(1, ushort.MaxValue);
+        var query = new List<byte>(64);
+        query.Add((byte)(id >> 8));
+        query.Add((byte)id);
+        query.AddRange([0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+        foreach (var label in zone.Split('.'))
+        {
+            var bytes = Encoding.ASCII.GetBytes(label);
+            query.Add((byte)bytes.Length);
+            query.AddRange(bytes);
+        }
+        query.Add(0);
+        query.AddRange([0x00, 0x06, 0x00, 0x01]); // SOA, IN
+
+        using var udp = new UdpClient(AddressFamily.InterNetwork);
+        udp.Connect(IPAddress.Loopback, dnsPort);
+        await udp.SendAsync(query.ToArray(), cancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        UdpReceiveResult response;
+        try
+        {
+            response = await udp.ReceiveAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new InvalidOperationException($"CoreDNS did not answer an SOA query for staged zone '{zone}'.");
+        }
+
+        var packet = response.Buffer;
+        if (packet.Length < 12 ||
+            BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(0, 2)) != id)
+            throw new InvalidOperationException($"CoreDNS returned an invalid DNS response for staged zone '{zone}'.");
+
+        var flags = BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(2, 2));
+        var answerCount = BinaryPrimitives.ReadUInt16BigEndian(packet.AsSpan(6, 2));
+        if ((flags & 0x8000) == 0 || (flags & 0x0400) == 0 ||
+            (flags & 0x000F) != 0 || answerCount == 0)
+            throw new InvalidOperationException(
+                $"CoreDNS did not load staged zone '{zone}' as an authoritative zone (flags=0x{flags:X4}, answers={answerCount}).");
     }
 
     private static int GetFreePort()
