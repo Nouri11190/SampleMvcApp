@@ -46,7 +46,7 @@ public sealed class CoreDnsProcessValidator : ICoreDnsConfigValidator
             var readyPort = GetFreePort();
             var stagedCorefile = corefile
                 .Replace(".:53 {", $"127.0.0.1:{dnsPort} {{", StringComparison.Ordinal)
-                .Replace("directory /etc/coredns/zones", $"directory {zoneDirectory}", StringComparison.Ordinal)
+                .Replace("/etc/coredns/zones/", zoneDirectory + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 .Replace("health :8080", $"health 127.0.0.1:{healthPort}", StringComparison.Ordinal)
                 .Replace("ready :8181", $"ready 127.0.0.1:{readyPort}", StringComparison.Ordinal);
             var stagedPath = Path.Combine(root, "Corefile");
