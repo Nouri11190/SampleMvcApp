@@ -13,7 +13,7 @@ public sealed class CoreDnsCorefileRendererTests
         var result = _renderer.Render(Array.Empty<string>());
 
         Assert.Equal(".:53 {\n    errors\n    log\n    health :8080\n    ready :8181\n}\n", result);
-        Assert.DoesNotContain("auto ", result);
+        Assert.DoesNotContain("file ", result);
     }
 
     [Fact]
