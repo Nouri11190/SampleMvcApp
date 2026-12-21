@@ -37,12 +37,33 @@ public static class DnsZoneFileRenderer
         foreach (var record in records.OrderBy(x => x.Name, StringComparer.Ordinal).ThenBy(x => x.Type, StringComparer.Ordinal))
         {
             var owner = record.Name == "@" ? "@" : record.Name + "." + origin;
-            var value = record.Type == "TXT" ? QuoteTxt(record.Value) : record.Value;
+            var value = record.Type == "TXT" ? QuoteTxt(record.Value) : NormalizeDomainTarget(record.Type, record.Value);
             output.Append(owner).Append(" ").Append(record.TtlSeconds)
                 .Append(" IN ").Append(record.Type).Append(" ").AppendLine(value);
         }
 
         return output.ToString();
+    }
+
+    private static string NormalizeDomainTarget(string type, string value)
+    {
+        if (type is "CNAME" or "NS")
+            return EnsureFullyQualified(value);
+
+        if (type == "MX")
+        {
+            var parts = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 2)
+                return parts[0] + " " + EnsureFullyQualified(parts[1]);
+        }
+
+        return value;
+    }
+
+    private static string EnsureFullyQualified(string value)
+    {
+        var target = value.Trim();
+        return target.EndsWith(".", StringComparison.Ordinal) ? target : target + ".";
     }
 
     private static string QuoteTxt(string value)
