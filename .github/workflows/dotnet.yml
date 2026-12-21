@@ -23,7 +23,50 @@ jobs:
         run: dotnet restore
       - name: Build
         run: dotnet build SampleMvcApp.csproj --configuration Release --no-restore
+      - name: Install pinned CoreDNS binary for runtime-validator tests
+        run: |
+          docker create --name coredns-validator coredns/coredns:1.12.0
+          docker cp coredns-validator:/coredns /usr/local/bin/coredns
+          docker rm coredns-validator
+          sudo chmod 755 /usr/local/bin/coredns
       - name: Test
         run: dotnet test Tests/SampleMvcApp.Tests/SampleMvcApp.Tests.csproj --configuration Release
       - name: Build Docker image
         run: docker build --tag samplemvcapp:ci .
+      - name: Validate self-hosted Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci-only-validation-password
+        run: docker compose -f self-hosted/compose.yaml config --quiet
+
+      - name: Validate generated CoreDNS configuration with CoreDNS
+        run: |
+          temp_dir="$(mktemp -d)"
+          container_name="coredns-config-check"
+          cleanup() {
+            docker rm --force "$container_name" >/dev/null 2>&1 || true
+            rm -rf "$temp_dir"
+          }
+          trap cleanup EXIT
+
+          # Use the production renderers to create the exact Corefile and zone
+          # syntax that the application publishes, rather than a hand-written
+          # approximation maintained only by this workflow.
+          dotnet run --project Tests/DnsConfigFixtureGenerator/DnsConfigFixtureGenerator.csproj -- "$temp_dir"
+
+          # CoreDNS runs as an unprivileged user. mktemp creates directories
+          # with mode 0700, preventing that user from traversing the bind mount.
+          chmod 755 "$temp_dir" "$temp_dir/zones"
+          chmod 644 "$temp_dir/Corefile" "$temp_dir/zones/example.test.zone"
+          docker run --detach --name "$container_name" --network none \
+            --mount "type=bind,src=$temp_dir,dst=/etc/coredns,readonly" \
+            coredns/coredns:1.12.0 -conf /etc/coredns/Corefile
+
+          for attempt in $(seq 1 10); do
+            running="$(docker inspect --format '{{.State.Running}}' "$container_name")"
+            if [ "$running" != "true" ]; then
+              docker logs "$container_name"
+              exit 1
+            fi
+            sleep 1
+          done
+          docker logs "$container_name"

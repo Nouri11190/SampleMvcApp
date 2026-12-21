@@ -13,7 +13,7 @@ namespace SampleMvcApp.Tests;
 public sealed class PortalStalwartProvisioningTests
 {
     [Fact]
-    public async Task DomainBecomesVerifiedOnlyAfterStalwartReturnsRemoteId()
+    public async Task DomainBecomesActiveOnlyAfterStalwartReturnsRemoteId()
     {
         await using var db = CreateDb();
         var customer = new CustomerAccount { AuthSubject = "auth0|owner", Email = "owner@example.net" };
@@ -36,7 +36,7 @@ public sealed class PortalStalwartProvisioningTests
 
         Assert.True(result.Succeeded);
         Assert.Equal("remote-domain-1", domain.StalwartDomainId);
-        Assert.Equal(DomainStatus.Verified, domain.Status);
+        Assert.Equal(DomainStatus.Active, domain.Status);
         Assert.Null(domain.ProvisioningError);
     }
 

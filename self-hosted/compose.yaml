@@ -1,0 +1,95 @@
+services:
+  database:
+    image: postgres:18-alpine
+    container_name: samplemvcapp-database
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-samplemvcapp}
+      POSTGRES_USER: ${POSTGRES_USER:-samplemvcapp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-samplemvcapp} -d ${POSTGRES_DB:-samplemvcapp}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    networks:
+      - private
+
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: samplemvcapp-web
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+      APPLY_DATABASE_MIGRATIONS: ${APPLY_DATABASE_MIGRATIONS:-false}
+      DATABASE_URL: Host=database;Port=5432;Database=${POSTGRES_DB:-samplemvcapp};Username=${POSTGRES_USER:-samplemvcapp};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}
+      DNS_ZONE_PUBLISH_DIRECTORY: /var/lib/samplemvcapp/dns/zones
+      EXPECTED_DOMAIN_IPV4: ${EXPECTED_DOMAIN_IPV4:-}
+      DNS_COREFILE_PATH: /var/lib/samplemvcapp/dns/Corefile
+      DNS_DELEGATION_PROFILES_JSON: ${DNS_DELEGATION_PROFILES_JSON:-}
+      DNS_DELEGATION_PARENT_SERVER_IPS: ${DNS_DELEGATION_PARENT_SERVER_IPS:-}
+      AUTHORITATIVE_NAMESERVERS: ${AUTHORITATIVE_NAMESERVERS:-}
+      AUTH0_DOMAIN: ${AUTH0_DOMAIN:-}
+      AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID:-}
+      AUTH0_CLIENT_SECRET: ${AUTH0_CLIENT_SECRET:-}
+      ADMIN_AUTH0_SUBJECT: ${ADMIN_AUTH0_SUBJECT:-}
+      STALWART_PROVISIONING_ENABLED: "false"
+    ports:
+      - "${WEB_HTTP_PORT:-8081}:8080"
+    volumes:
+      - ./dns-config:/var/lib/samplemvcapp/dns
+    networks:
+      - private
+
+  authoritative-dns:
+    image: coredns/coredns:1.12.0
+    container_name: samplemvcapp-authoritative-dns
+    command: ["-conf", "/etc/coredns/Corefile"]
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"
+    volumes:
+      - ./dns-config:/etc/coredns:ro
+    networks:
+      - private
+
+  stalwart:
+    image: stalwartlabs/stalwart:v1
+    container_name: samplemvcapp-stalwart
+    init: true
+    restart: unless-stopped
+    ports:
+      - "25:25"
+      - "465:465"
+      - "587:587"
+      - "993:993"
+      - "995:995"
+      - "4190:4190"
+      - "443:443"
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - stalwart-etc:/etc/stalwart
+      - stalwart-data:/var/lib/stalwart
+    networks:
+      - private
+
+networks:
+  private:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  stalwart-etc:
+  stalwart-data:

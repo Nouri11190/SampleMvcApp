@@ -1,7 +1,11 @@
 lab.test:53 {
     errors
     log
-    file /etc/coredns/db.lab.test lab.test
+    reload 30s
+    auto lab.test {
+        directory /etc/coredns/zones ^(.*)\.zone$ {1}
+        reload 30s
+    }
 }
 
 health :8080

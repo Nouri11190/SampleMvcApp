@@ -31,6 +31,19 @@ namespace SampleMvcApp.Migrations
                 b.Property<string>("Phone").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
                 b.HasKey("Id"); b.HasIndex("AuthSubject").IsUnique(); b.ToTable("CustomerAccounts");
             });
+            modelBuilder.Entity("SampleMvcApp.Models.DomainDnsRecord", b =>
+            {
+                b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+                b.Property<Guid>("HostedDomainId").HasColumnType("uuid");
+                b.Property<string>("Name").IsRequired().HasMaxLength(253).HasColumnType("character varying(253)");
+                b.Property<int>("TtlSeconds").HasColumnType("integer");
+                b.Property<string>("Type").IsRequired().HasMaxLength(10).HasColumnType("character varying(10)");
+                b.Property<string>("Value").IsRequired().HasMaxLength(2048).HasColumnType("character varying(2048)");
+                b.HasKey("Id");
+                b.HasIndex("HostedDomainId", "Name", "Type").IsUnique();
+                b.ToTable("DomainDnsRecords");
+            });
             modelBuilder.Entity("SampleMvcApp.Models.HostedDomain", b =>
             {
                 b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
@@ -44,8 +57,15 @@ namespace SampleMvcApp.Migrations
                 b.Property<string>("ProvisioningError").HasMaxLength(500).HasColumnType("character varying(500)");
                 b.Property<DateTimeOffset?>("OwnershipChallengeExpiresAt").HasColumnType("timestamp with time zone");
                 b.Property<DateTimeOffset?>("OwnershipVerifiedAt").HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset?>("NameserverDelegationVerifiedAt").HasColumnType("timestamp with time zone");
                 b.Property<string>("Status").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
                 b.HasKey("Id"); b.HasIndex("CustomerAccountId"); b.HasIndex("Name").IsUnique(); b.ToTable("HostedDomains");
+            });
+            modelBuilder.Entity("SampleMvcApp.Models.DomainDnsRecord", b =>
+            {
+                b.HasOne("SampleMvcApp.Models.HostedDomain", "HostedDomain").WithMany()
+                    .HasForeignKey("HostedDomainId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                b.Navigation("HostedDomain");
             });
             modelBuilder.Entity("SampleMvcApp.Models.Mailbox", b =>
             {

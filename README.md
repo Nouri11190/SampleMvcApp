@@ -32,7 +32,7 @@ Set these values in the Render service environment. Never commit real credential
 - `AUTH0_CLIENT_SECRET`: Auth0 application client secret.
 - `ADMIN_AUTH0_SUBJECT`: exact Auth0 `sub` claim for the single owner allowed into `/admin`.
 - `DATABASE_URL`: PostgreSQL connection URL, or use `ConnectionStrings__DefaultConnection`.
-- `RENDER_APEX_IPV4`: optional expected Render apex A-record address; defaults to `216.24.57.1`.
+- `EXPECTED_DOMAIN_IPV4`: optional expected public IPv4 address for the domain A-record check. If unset or invalid, the check fails closed; no Render-specific address is assumed.
 
 Configure Auth0 callback and logout URLs for the active hostname. Keep all secrets in Render environment variables, not in source control. If `ADMIN_AUTH0_SUBJECT` is unset, owner access is denied.
 
@@ -42,7 +42,7 @@ The authenticated customer portal includes:
 - Customer records linked to the authenticated Auth0 subject.
 - Editable customer contact name, email, phone and company. Changing the contact email does not change the Auth0 login identity.
 - Domain records with lifecycle state, DNS-verification state and optional expiry date.
-- A read-only root-domain IPv4 DNS check against the configured Render A-record target.
+- A read-only root-domain IPv4 DNS check against the explicitly configured `EXPECTED_DOMAIN_IPV4` target; it does not assume Render.
 - Mailbox records scoped to customer-owned domains, including quota and usage fields.
 - Owner-only administration at `/admin`, `/admin/customers`, `/admin/domains` and `/admin/mailboxes`.
 
@@ -50,7 +50,7 @@ The existing EF Core migrations must be applied to the configured PostgreSQL dat
 
 ## Domain and email integration status
 
-Registrar synchronization, DNS ownership challenges and expiry synchronization are not connected yet. The customer portal includes a read-only root-domain IPv4 check against Render's expected A-record target (configurable with `RENDER_APEX_IPV4`, default `216.24.57.1`). A passing check confirms only that the root name currently resolves to that IPv4 address; it does not prove domain ownership, check `www` CNAME records, or validate email DNS.
+Registrar synchronization, DNS ownership challenges and expiry synchronization are not connected yet. The customer portal includes a read-only root-domain IPv4 check against the explicitly configured `EXPECTED_DOMAIN_IPV4` target. If no valid target is configured, the check remains unverified. A passing check confirms only that the root name currently resolves to that IPv4 address; it does not prove domain ownership, check `www` CNAME records, or validate email DNS.
 
 Mailbox entries are database records, not working mailboxes. SMTP/IMAP hosting, mailbox provisioning, password resets and outbound mail are not connected.
 
