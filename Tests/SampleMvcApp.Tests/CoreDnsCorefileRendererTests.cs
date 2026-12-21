@@ -21,9 +21,9 @@ public sealed class CoreDnsCorefileRendererTests
     {
         var result = _renderer.Render(new[] { "Example.test.", "lab.test" });
 
-        Assert.Contains("auto example.test lab.test {", result);
-        Assert.Contains("reload 30s\n    auto", result);
-        Assert.Contains("directory /etc/coredns/zones ^(.*)\\.zone$ {1}", result);
+        Assert.Contains("file /etc/coredns/zones/example.test.zone example.test", result);
+        Assert.Contains("file /etc/coredns/zones/lab.test.zone lab.test", result);
+        Assert.Contains("reload 30s\n    file", result);
         Assert.EndsWith("    health :8080\n    ready :8181\n}\n", result);
     }
 
