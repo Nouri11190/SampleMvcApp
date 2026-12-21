@@ -16,7 +16,7 @@ public sealed class DnsZoneFileRendererTests
             new DomainDnsRecord { Name = "@", Type = "TXT", Value = "v=spf1 -all", TtlSeconds = 3600 }
         };
 
-        var zone = DnsZoneFileRenderer.Render("Example.org", records);
+        var zone = DnsZoneFileRenderer.Render("Example.org", records, ["ns1.example.org"]);
 
         Assert.Contains("$ORIGIN example.org.", zone);
         Assert.Contains("@ IN SOA ns1.example.org. hostmaster.example.org.", zone);
@@ -35,7 +35,7 @@ public sealed class DnsZoneFileRendererTests
             new DomainDnsRecord { Name = "@", Type = "NS", Value = "ns2.example.org", TtlSeconds = 3600 }
         };
 
-        var zone = DnsZoneFileRenderer.Render("example.org", records);
+        var zone = DnsZoneFileRenderer.Render("example.org", records, ["ns1.example.org"]);
 
         Assert.Contains("@ 3600 IN MX 10 mail.example.org.", zone);
         Assert.Contains("@ 3600 IN NS ns2.example.org.", zone);
@@ -62,7 +62,7 @@ public sealed class DnsZoneFileRendererTests
             new DomainDnsRecord { Name = "@", Type = "TXT", Value = "say \"hello\"" }
         };
 
-        var zone = DnsZoneFileRenderer.Render("example.org", records);
+        var zone = DnsZoneFileRenderer.Render("example.org", records, ["ns1.example.org"]);
 
         Assert.Contains("@ 3600 IN TXT \"say \\\"hello\\\"\"", zone);
     }
@@ -75,6 +75,6 @@ public sealed class DnsZoneFileRendererTests
     public void Render_RejectsInvalidDomain(string domain)
     {
         Assert.Throws<ArgumentException>(() =>
-            DnsZoneFileRenderer.Render(domain, Array.Empty<DomainDnsRecord>()));
+            DnsZoneFileRenderer.Render(domain, Array.Empty<DomainDnsRecord>(), ["ns1.example.org"]));
     }
 }
